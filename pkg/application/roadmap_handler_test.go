@@ -173,3 +173,10 @@ func TestRoadmapListsPlansAndTakesThemOffTheProjections(t *testing.T) {
 	assert.Contains(t, page, "Japan (Trip) planned, -$8,000.00", "marked ahead on the chart")
 	assert.NotContains(t, page, `id="roadmap-kind-trip"`, "a plan with nothing linked is no memory to leave out yet")
 }
+
+func TestRoadmapIsTheBudgetsSecondView(t *testing.T) {
+	page := getRoadmap(t, newTestApp(t), "")
+
+	assert.Contains(t, page, `href="/budget"`)
+	assert.Regexp(t, `href="/roadmap" class="active" aria-current="page">Roadmap`, page)
+}

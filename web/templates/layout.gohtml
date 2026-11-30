@@ -99,8 +99,7 @@
                     <a class="b-nav-link" data-nav href="/transactions">Transactions</a>
                     <a class="b-nav-link" data-nav href="/timeline">Timeline</a>
                     <a class="b-nav-link" data-nav href="/portfolio">Portfolio</a>
-                    <a class="b-nav-link" data-nav href="/budget">Budget</a>
-                    <a class="b-nav-link" data-nav href="/roadmap">Roadmap</a>
+                    <a class="b-nav-link" data-nav data-nav-also="/roadmap" href="/budget">Budget</a>
                 </div>
 
                 <div class="d-flex align-items-center">
@@ -118,13 +117,6 @@
                               hx-trigger="load, notifications from:body"
                               hx-target="this"
                               hx-swap="innerHTML"></span>
-                    </a>
-
-                    <!-- The timeline does not earn a tab slot, so on mobile it
-                         lives up here. -->
-                    <a class="b-nav-link d-md-none px-2" data-nav href="/timeline"
-                       aria-label="Timeline" hx-boost="true" hx-target="#main">
-                        <i class="bi bi-clock-history fs-5"></i>
                     </a>
 
                     <!-- How budge itself is running, and how it is set up, sit
@@ -173,8 +165,8 @@
             <a data-nav href="/"><i class="bi bi-house-door"></i>Home</a>
             <a data-nav href="/transactions"><i class="bi bi-arrow-left-right"></i>Activity</a>
             <a data-nav href="/portfolio"><i class="bi bi-wallet2"></i>Portfolio</a>
-            <a data-nav href="/budget"><i class="bi bi-pie-chart"></i>Budget</a>
-            <a data-nav href="/roadmap"><i class="bi bi-signpost-split"></i>Roadmap</a>
+            <a data-nav data-nav-also="/roadmap" href="/budget"><i class="bi bi-pie-chart"></i>Budget</a>
+            <a data-nav href="/timeline"><i class="bi bi-clock-history"></i>Timeline</a>
         </nav>
 
         <script nonce="{{ nonce }}">
@@ -184,7 +176,10 @@
                 const path = window.location.pathname;
                 document.querySelectorAll('[data-nav]').forEach(function (link) {
                     const href = link.getAttribute('href');
-                    const active = href === '/' ? path === '/' : path.startsWith(href);
+                    // A destination with views of its own under other paths,
+                    // as Budget's roadmap, names them so it stays lit there.
+                    const also = (link.dataset.navAlso || '').split(' ').filter(Boolean);
+                    const active = href === '/' ? path === '/' : path.startsWith(href) || also.some(p => path.startsWith(p));
                     link.classList.toggle('active', active);
                     if (active) {
                         link.setAttribute('aria-current', 'page');

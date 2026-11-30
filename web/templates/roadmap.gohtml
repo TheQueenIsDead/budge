@@ -1,6 +1,8 @@
 {{ define "roadmap" }}
 
-    {{ template "pageHead" (dict "Title" "Roadmap" "Sub" "Where your money has been, and where it's heading.") }}
+    {{ template "pageHead" (dict "Title" "Budget" "Sub" "Where your money has been, and where it's heading.") }}
+
+    {{ template "budget.views" (dict "Roadmap" true) }}
 
     {{ if .Chosen }}
     {{ with .Roadmap }}

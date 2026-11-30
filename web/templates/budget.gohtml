@@ -1,6 +1,8 @@
 {{define "budget"}}
     {{template "pageHead" (dict "Title" "Budget" "Sub" "How spending is tracking against your targets, each measured over its own period.")}}
 
+    {{template "budget.views" (dict "Roadmap" false)}}
+
     {{with .SetupData.Tracking}}
     {{/* The headline is per week across every category, but each category is
          measured over the window its frequency implies, so a fortnightly
@@ -315,6 +317,16 @@
     </div>
 </div>
 {{end}}
+{{end}}
+
+{{/* The budget's two views: this week's targets, and the roadmap of where
+     the money is heading over years. They share the nav's Budget. */}}
+{{define "budget.views"}}
+<div class="mb-3" hx-boost="true" hx-target="#main">
+    {{template "segment" (dict "Items" (list
+        (dict "Href" "/budget" "Label" "Targets" "Active" (not .Roadmap))
+        (dict "Href" "/roadmap" "Label" "Roadmap" "Active" .Roadmap)))}}
+</div>
 {{end}}
 
 {{define "budget.outlook"}}

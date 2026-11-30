@@ -262,8 +262,13 @@ func TestRenderLayout(t *testing.T) {
 		assert.Contains(t, page, "b-nav-link")
 	})
 
+	t.Run("lights Budget on the roadmap, its second view", func(t *testing.T) {
+		assert.Contains(t, page, `data-nav-also="/roadmap" href="/budget"`)
+		assert.Contains(t, page, "link.dataset.navAlso")
+	})
+
 	t.Run("links every destination", func(t *testing.T) {
-		for _, href := range []string{"/", "/transactions", "/timeline", "/portfolio", "/budget", "/roadmap", "/settings"} {
+		for _, href := range []string{"/", "/transactions", "/timeline", "/portfolio", "/budget", "/settings"} {
 			assert.Contains(t, page, `href="`+href+`"`)
 		}
 	})
