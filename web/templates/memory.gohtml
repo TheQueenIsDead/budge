@@ -6,7 +6,11 @@
      back to wherever the page was opened from. */}}
 {{ define "memory" }}
 
-    {{ if .New }}
+    {{ if and .New .Plan }}
+        {{ template "pageHead" (dict "Title" "New plan" "Sub" "Something to come: what it is, when, and roughly what it will cost.") }}
+    {{ else if .Plan }}
+        {{ template "pageHead" (dict "Title" "Edit plan" "Sub" "When it is, what it should cost, and the purchases it turned out to be.") }}
+    {{ else if .New }}
         {{ template "pageHead" (dict "Title" "New memory" "Sub" "What these were for, and anything else that went with them.") }}
     {{ else }}
         {{ template "pageHead" (dict "Title" "Edit memory" "Sub" "Its name, and the purchases that went into it.") }}
@@ -31,10 +35,17 @@
                 <span class="b-chip"><i class="bi {{ .Kind.Icon }}" x-effect="$el.className = 'bi ' + looks[kind].icon"></i></span>
                 <div class="b-tx-body">
                     <input class="form-control b-memory-title" id="memory-title" name="title" value="{{ .Memory.Title }}"
-                           placeholder="Name this memory" aria-label="Name" {{ if not .New }}required{{ end }}>
-                    <div class="b-tx-meta">{{ .Span }}</div>
+                           placeholder="{{ if .Plan }}Name this plan{{ else }}Name this memory{{ end }}" aria-label="Name" {{ if or (not .New) .Plan }}required{{ end }}>
+                    <div class="b-tx-meta">
+                        {{ if .Plan }}<span>Planned for {{ .Memory.PlannedFor.Format "Jan 2006" }}</span>{{ end }}
+                        {{ with .Span }}<span>{{ . }}</span>{{ end }}
+                    </div>
                 </div>
-                <div class="b-tx-amount">{{ .Total | fmtCurrency }}</div>
+                {{ if and .Plan (not .Rows) }}
+                    <div class="b-tx-amount">{{ .Memory.PlannedAmount | fmtCurrency }}</div>
+                {{ else }}
+                    <div class="b-tx-amount">{{ .Total | fmtCurrency }}</div>
+                {{ end }}
             </div>
 
             <span class="b-field-label">Kind</span>
@@ -42,6 +53,23 @@
                 {{ template "chipPicker" (dict "Type" "kind" "Name" "kind" "Label" "What kind of memory"
                     "Options" .Kinds "Selected" .Kind.Key "Model" "kind") }}
             </div>
+
+            {{ if .Plan }}
+            {{/* A plan's month and cost, which the roadmap takes off its
+                 projections until purchases are ticked for it. */}}
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="b-field-label" for="memory-planned-for">Month</label>
+                    <input id="memory-planned-for" name="planned_for" type="month" class="form-control form-control-sm" required
+                           value="{{ .Memory.PlannedFor.Format "2006-01" }}"{{ if .New }} min="{{ .Month.Format "2006-01" }}"{{ end }}>
+                </div>
+                <div class="col-6">
+                    {{ $cost := "" }}{{ if gt .Memory.PlannedAmount 0.0 }}{{ $cost = printf "%.2f" .Memory.PlannedAmount }}{{ end }}
+                    {{ template "moneyInput" (dict "ID" "memory-planned-amount" "Label" "Cost" "Name" "planned_amount" "Size" "sm"
+                        "Value" $cost "Required" true) }}
+                </div>
+            </div>
+            {{ end }}
 
             {{ template "field" (dict "ID" "memory-note" "Label" "Note" "Name" "note" "Size" "sm"
                 "Value" .Memory.Note "Placeholder" "A note, if you like") }}
@@ -54,10 +82,24 @@
         <div class="b-tx-list mb-4">
             {{ range .Rows }}{{ template "memory.row" (dict "Row" . "Tags" .CategoryTags "Ticked" true) }}{{ end }}
         </div>
+        {{ if and .Plan (not .Rows) }}
+            <p class="small text-body-secondary mb-4">
+                {{ if .Nearby }}Nothing yet. Tick what it turned out to be from what was bought that month.
+                {{ else }}Nothing yet. Once {{ .Memory.PlannedFor.Format "January" }} comes, what was bought then is listed here to tick.{{ end }}
+            </p>
+        {{ else if and .Plan .Rows }}
+            {{ $gap := .PlanGap }}
+            <p class="small mb-4">
+                Planned {{ .Memory.PlannedAmount | fmtCurrency }} ·
+                <span class="fw-semibold {{ if gt $gap 0.0 }}text-danger{{ else }}text-success{{ end }}">
+                    {{ if gt $gap 0.0 }}{{ $gap | fmtCurrency }} over{{ else if lt $gap 0.0 }}{{ $gap | fmtCurrencyAbs }} under{{ else }}on the money{{ end }}
+                </span>
+            </p>
+        {{ end }}
 
         {{ if .Nearby }}
             <div class="b-tx-day">
-                <span>Bought around then</span>
+                <span>{{ if and .Plan (not .Rows) }}Bought in {{ .Memory.PlannedFor.Format "January 2006" }}{{ else }}Bought around then{{ end }}</span>
             </div>
             <div class="b-tx-list mb-4">
                 {{ range .Nearby }}{{ template "memory.row" (dict "Row" .TransactionRow "Tags" .TransactionRow.CategoryTags "Claimed" .Claimed) }}{{ end }}
@@ -75,7 +117,9 @@
                 </button>
             {{ end }}
             <a class="btn btn-outline-secondary" href="{{ .Return }}" hx-boost="true" hx-target="#main">Cancel</a>
-            {{ if .New }}
+            {{ if and .New .Plan }}
+                <button class="btn btn-primary">Make plan</button>
+            {{ else if .New }}
                 <button class="btn btn-primary">Make memory</button>
             {{ else }}
                 {{/* Greyed out until something is changed: disabled as drawn, so

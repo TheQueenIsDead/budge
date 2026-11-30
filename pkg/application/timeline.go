@@ -823,8 +823,12 @@ func nearbyPurchases(memory TimelineEntry, byDay map[string][]models.Transaction
 	for _, row := range memory.Rows {
 		held[row.Id] = true
 	}
-	days := nearbyDays(memory.Rows, location)
+	return purchasesOn(nearbyDays(memory.Rows, location), held, byDay, claimed)
+}
 
+// purchasesOn offers what was bought on the days given that is not already
+// held: the biggest, up to nearbyLimit, in date order.
+func purchasesOn(days map[string]bool, held map[string]bool, byDay map[string][]models.Transaction, claimed map[string]bool) []TimelineContextRow {
 	// Days in order and every tie broken, by date and then id, so the same
 	// purchases are offered in the same order each time the memory is drawn,
 	// however many cost the same.

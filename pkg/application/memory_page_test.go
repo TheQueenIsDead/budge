@@ -116,3 +116,100 @@ func TestReturnPathStaysInBudge(t *testing.T) {
 		assert.Equal(t, memoriesHome, returnPath(away), away)
 	}
 }
+
+func TestMemoryPageForPlans(t *testing.T) {
+	app := newTestApp(t)
+	for _, tx := range []models.Transaction{
+		purchase("flights", "Air NZ", 1400, time.March, 1),
+		purchase("hotel", "Hotel", 900, time.March, 10),
+		purchase("april", "Cafe", 5, time.April, 2),
+	} {
+		require.NoError(t, app.store.CreateTransaction(t.Context(), tx))
+	}
+	get := func(path, id string, handler func(*echo.Context) error) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("HX-Request", "true")
+		rec := httptest.NewRecorder()
+		c := app.http.NewContext(req, rec)
+		if id != "" {
+			c.SetPathValues(echo.PathValues{{Name: "id", Value: id}})
+		}
+		require.NoError(t, handler(c))
+		return rec.Body.String()
+	}
+	send := func(values url.Values, id string, handler func(*echo.Context) error) error {
+		t.Helper()
+		c, _ := postForm(t, app, values)
+		c.Request().Header.Set("HX-Request", "true")
+		if id != "" {
+			c.SetPathValues(echo.PathValues{{Name: "id", Value: id}})
+		}
+		return handler(c)
+	}
+
+	t.Run("a new plan asks when and what it will cost", func(t *testing.T) {
+		page := get("/memories/plan", "", app.MemoryPlan)
+		assert.Contains(t, page, "New plan")
+		assert.Contains(t, page, `name="planned_for"`)
+		assert.Contains(t, page, `name="planned_amount"`)
+		assert.Contains(t, page, "Make plan")
+	})
+
+	t.Run("a plan is made with no purchases in it", func(t *testing.T) {
+		require.NoError(t, send(url.Values{"title": {"Japan"}, "kind": {"trip"}, "planned_for": {planMonth(3)}, "planned_amount": {"8000"}}, "", app.MemoryCreate))
+		memories, err := app.store.ReadMemories(t.Context())
+		require.NoError(t, err)
+		require.Len(t, memories, 1)
+		assert.True(t, memories[0].Planned())
+		assert.Equal(t, planMonth(3), memories[0].PlannedFor.Format("2006-01"))
+		assert.Equal(t, 8000.0, memories[0].PlannedAmount)
+		assert.Empty(t, memories[0].TransactionIDs)
+
+		page := get("/memories/"+memories[0].Id+"/edit", memories[0].Id, app.MemoryEdit)
+		assert.Contains(t, page, "Edit plan")
+		assert.Contains(t, page, "what was bought then is listed here", "its month has not come, so there is nothing to tick yet")
+	})
+
+	t.Run("a plan that cannot be charted is refused", func(t *testing.T) {
+		for name, form := range map[string]url.Values{
+			"no name":    {"planned_for": {planMonth(1)}, "planned_amount": {"100"}},
+			"past month": {"title": {"Rego"}, "planned_for": {planMonth(-1)}, "planned_amount": {"100"}},
+			"no cost":    {"title": {"Rego"}, "planned_for": {planMonth(1)}},
+		} {
+			var httpErr *echo.HTTPError
+			require.ErrorAs(t, send(form, "", app.MemoryCreate), &httpErr, name)
+			assert.Equal(t, http.StatusBadRequest, httpErr.Code, name)
+		}
+	})
+
+	march := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, app.store.SaveMemory(t.Context(), models.Memory{Id: "trip", Title: "Trip", Kind: "trip", PlannedFor: march, PlannedAmount: 2000}))
+
+	t.Run("once its month has come, what was bought in it is offered", func(t *testing.T) {
+		page := get("/memories/trip/edit", "trip", app.MemoryEdit)
+		assert.Contains(t, page, "Bought in March 2026")
+		assert.Contains(t, page, `name="tx" value="flights"`)
+		assert.NotContains(t, page, `value="april"`, "only that month")
+	})
+
+	t.Run("ticking purchases links them, and says how they came against the plan", func(t *testing.T) {
+		require.NoError(t, send(url.Values{"title": {"Trip"}, "kind": {"trip"}, "planned_for": {"2026-03"}, "planned_amount": {"2000"},
+			"tx": {"flights", "hotel"}}, "trip", app.MemoryUpdate))
+		trip, err := app.store.GetMemory(t.Context(), "trip")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"flights", "hotel"}, trip.TransactionIDs)
+		assert.True(t, trip.Planned(), "it stays a plan, to compare against")
+
+		page := get("/memories/trip/edit", "trip", app.MemoryEdit)
+		assert.Contains(t, page, "Planned $2,000.00")
+		assert.Contains(t, page, "$300.00 over")
+	})
+
+	t.Run("a plan can be emptied again", func(t *testing.T) {
+		require.NoError(t, send(url.Values{"title": {"Trip"}, "planned_for": {"2026-03"}, "planned_amount": {"2000"}}, "trip", app.MemoryUpdate))
+		trip, err := app.store.GetMemory(t.Context(), "trip")
+		require.NoError(t, err)
+		assert.Empty(t, trip.TransactionIDs)
+	})
+}

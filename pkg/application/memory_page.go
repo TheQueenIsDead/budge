@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +31,12 @@ type MemoryPage struct {
 
 	// Return is where the page was opened from, to go back to once done.
 	Return string
+
+	// Plan is a memory planned ahead, with a month and a cost to set, which
+	// can be saved before any purchases are in it. Month is the month in
+	// progress, the soonest a new plan can be for.
+	Plan  bool
+	Month time.Time
 }
 
 // Total is what the purchases in the memory come to, as on the timeline.
@@ -40,6 +47,10 @@ func (p MemoryPage) Total() float64 {
 	}
 	return total
 }
+
+// PlanGap is how far what a plan's purchases came to runs over what was
+// planned; negative is under.
+func (p MemoryPage) PlanGap() float64 { return roundCents(p.Total() - p.Memory.PlannedAmount) }
 
 // Kind is what the memory is, which its header wears.
 func (p MemoryPage) Kind() models.MemoryKind {
@@ -111,7 +122,16 @@ func (app *Application) memoryPage(c *echo.Context, memory models.Memory, ids []
 	if err != nil {
 		return MemoryPage{}, err
 	}
-	rows, nearby := memoryContext(transactions, memories, ids, memory.Id, clock.Now().Location())
+	location := clock.Now().Location()
+	rows, nearby := memoryContext(transactions, memories, ids, memory.Id, location)
+	now := clock.Now().UTC()
+	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	// A plan with nothing in it yet has no days of its own to look around,
+	// so once its month has come, everything bought in that month is offered
+	// instead, to tick what it turned out to be.
+	if memory.Planned() && len(rows) == 0 && !memory.PlannedFor.After(month) {
+		nearby = plannedMonthPurchases(transactions, memories, memory, location)
+	}
 	return MemoryPage{
 		Memory: memory,
 		New:    memory.Id == "",
@@ -119,7 +139,54 @@ func (app *Application) memoryPage(c *echo.Context, memory models.Memory, ids []
 		Rows:   rows,
 		Nearby: nearby,
 		Return: returnPath(c.QueryParam("return")),
+		Plan:   memory.Planned(),
+		Month:  month,
 	}, nil
+}
+
+// plannedMonthPurchases is everything bought in a plan's month, as its page
+// offers it once the month has come.
+func plannedMonthPurchases(transactions []models.Transaction, memories []models.Memory, plan models.Memory, location *time.Location) []TimelineContextRow {
+	claimed := map[string]bool{}
+	for _, memory := range memories {
+		if memory.Id == plan.Id {
+			continue
+		}
+		for _, id := range memory.TransactionIDs {
+			claimed[id] = true
+		}
+	}
+	days := map[string]bool{}
+	byDay := map[string][]models.Transaction{}
+	for _, tx := range transactions {
+		if !timelineSpend(tx) || !inMonth(plan.PlannedFor, tx.Date) {
+			continue
+		}
+		day := tx.Date.In(location).Format(time.DateOnly)
+		days[day] = true
+		byDay[day] = append(byDay[day], tx)
+	}
+	return purchasesOn(days, nil, byDay, claimed)
+}
+
+// readPlan reads a plan's month and cost from its form. A plan being made is
+// for this month or later; one already made may have passed, and is being
+// filled in with what it turned out to be.
+func readPlan(c *echo.Context, memory *models.Memory, making bool) error {
+	month, err := time.Parse("2006-01", c.FormValue("planned_for"))
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "Choose the month it's planned for.")
+	}
+	now := clock.Now().UTC()
+	if making && month.Before(time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)) {
+		return echo.NewHTTPError(http.StatusBadRequest, "A plan is for this month or later.")
+	}
+	amount, err := strconv.ParseFloat(c.FormValue("planned_amount"), 64)
+	if err != nil || amount <= 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "Say roughly what it will cost.")
+	}
+	memory.PlannedFor, memory.PlannedAmount = month, roundCents(amount)
+	return nil
 }
 
 // memoryContext finds the purchases a memory holds, by date, and what else
@@ -180,6 +247,19 @@ func (app *Application) MemoryNew(c *echo.Context) error {
 	return c.Render(http.StatusOK, "memory", page)
 }
 
+// MemoryPlan opens the page to plan a memory still to come: a goal, a trip,
+// a repair. It needs no purchases yet; they are ticked on its page once it
+// has happened.
+func (app *Application) MemoryPlan(c *echo.Context) error {
+	now := clock.Now().UTC()
+	next := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+	page, err := app.memoryPage(c, models.Memory{Kind: "trip", PlannedFor: next}, nil)
+	if err != nil {
+		return err
+	}
+	return c.Render(http.StatusOK, "memory", page)
+}
+
 // MemoryEdit opens the page to change a memory.
 func (app *Application) MemoryEdit(c *echo.Context) error {
 	memory, err := app.store.GetMemory(c.Request().Context(), c.Param("id"))
@@ -200,11 +280,14 @@ func (app *Application) MemoryCreate(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 	ids := uniqueValues(form["tx"])
-	if len(ids) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "Tick at least one purchase for the memory.")
-	}
 	if c.FormValue("memory") != "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "A new memory can't name an existing one.")
+	}
+	if c.FormValue("planned_for") != "" {
+		return app.createPlan(c, ids)
+	}
+	if len(ids) == 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "Tick at least one purchase for the memory.")
 	}
 	memory, err := app.addToMemory(c, ids)
 	if err != nil {
@@ -214,8 +297,37 @@ func (app *Application) MemoryCreate(c *echo.Context) error {
 	return goBack(c, returnPath(c.FormValue("return")))
 }
 
+// createPlan saves a new plan, with any purchases ticked already, and goes
+// back.
+func (app *Application) createPlan(c *echo.Context, ids []string) error {
+	kind := models.MemoryKindByKey(c.FormValue("kind"))
+	memory := models.Memory{
+		Id:             newID(),
+		Title:          strings.TrimSpace(c.FormValue("title")),
+		Kind:           kind.Key,
+		Note:           strings.TrimSpace(c.FormValue("note")),
+		TransactionIDs: ids,
+		CreatedAt:      time.Now(),
+	}
+	if memory.Title == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "Give the plan a name.")
+	}
+	if err := readPlan(c, &memory, true); err != nil {
+		return err
+	}
+	if err := app.store.SaveMemory(c.Request().Context(), memory); err != nil {
+		return err
+	}
+	if err := app.unhide(c, ids); err != nil {
+		return err
+	}
+	app.Toast(c, "Saved", "Planned “"+memory.Title+"”.")
+	return goBack(c, returnPath(c.FormValue("return")))
+}
+
 // MemoryUpdate saves a memory's name, kind and note, and makes it hold
-// exactly the purchases ticked, then goes back.
+// exactly the purchases ticked, then goes back. A plan can hold none, and its
+// month and cost are saved too.
 func (app *Application) MemoryUpdate(c *echo.Context) error {
 	ctx := c.Request().Context()
 	memory, err := app.store.GetMemory(ctx, c.Param("id"))
@@ -227,7 +339,11 @@ func (app *Application) MemoryUpdate(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 	ids := uniqueValues(form["tx"])
-	if len(ids) == 0 {
+	if memory.Planned() {
+		if err := readPlan(c, &memory, false); err != nil {
+			return err
+		}
+	} else if len(ids) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "A memory needs at least one purchase. Delete it instead, if it's no longer wanted.")
 	}
 

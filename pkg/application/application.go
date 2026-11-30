@@ -317,6 +317,7 @@ func NewApplication(store *database.Store, integrations *integrations.Integratio
 	app.http.POST("/timeline/memories", app.TimelineSaveMemory)
 	app.http.POST("/timeline/hide", app.TimelineHide)
 	app.http.GET("/memories/new", app.MemoryNew)
+	app.http.GET("/memories/plan", app.MemoryPlan)
 	app.http.POST("/memories", app.MemoryCreate)
 	app.http.GET("/memories/:id/edit", app.MemoryEdit)
 	app.http.POST("/memories/:id", app.MemoryUpdate)
