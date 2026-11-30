@@ -57,7 +57,7 @@
             </div>
         </div>
         <div class="b-chart b-chart-tall">
-            <canvas id="roadmap-chart"></canvas>
+            <canvas id="roadmap-chart" hx-preserve="true"></canvas>
         </div>
         {{ if or .Roadmap.HasTrend .Roadmap.HasPlan }}
         <div class="row g-2 mt-1 small text-body-secondary">
@@ -121,7 +121,6 @@
             if (!canvas || typeof Chart === "undefined") {
                 return;
             }
-            Chart.getChart(canvas)?.destroy();
 
             const ink = window.budge.ink;
             const points = {{ .Labels }}.length > 36 ? 0 : 3;
@@ -141,6 +140,19 @@
             const datasets = [line("Actual", {{ .History }}, window.budge.primary, false)];
             {{ if .Roadmap.HasTrend }}datasets.push(line("Recent pace", {{ .Trend }}, window.budge.colour("sage"), true));{{ end }}
             {{ if .Roadmap.HasPlan }}datasets.push(line("Plan", {{ .Plan }}, window.budge.colour("plum"), true));{{ end }}
+
+            // hx-preserve keeps this canvas across saving and switching spans,
+            // so its chart is updated in place. A new canvas would share the
+            // old one's id, and htmx's settle would strip the size Chart.js
+            // gave it, leaving it blank.
+            const existing = Chart.getChart(canvas);
+            if (existing) {
+                existing.data.labels = {{ .Labels }};
+                existing.data.datasets = datasets;
+                existing.options.plugins.legend.display = datasets.length > 1;
+                existing.update("none");
+                return;
+            }
 
             new Chart(canvas, {
                 type: "line",
