@@ -137,13 +137,21 @@ func (s *Store) SaveMemory(ctx context.Context, memory models.Memory) error {
 				}
 			}
 			switch {
+			case len(kept) == len(other.TransactionIDs):
+				// Nothing of it was taken. A plan holds nothing yet, and
+				// must not be mistaken for a memory emptied by this one.
+			case len(kept) == 0 && other.Planned():
+				// A plan whose purchases were all taken is still a plan,
+				// waiting for what it turns out to be.
+				other.TransactionIDs = nil
+				changed = append(changed, other)
 			case len(kept) == 0:
 				// Deleted after the walk over the bucket, which bolt does
 				// not allow changing underneath it.
 				if err := b.Delete(other.Key()); err != nil {
 					return err
 				}
-			case len(kept) != len(other.TransactionIDs):
+			default:
 				other.TransactionIDs = kept
 				changed = append(changed, other)
 			}

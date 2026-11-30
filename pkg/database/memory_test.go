@@ -2,6 +2,7 @@ package database
 
 import (
 	"testing"
+	"time"
 
 	"github.com/TheQueenIsDead/budge/pkg/database/models"
 	"github.com/stretchr/testify/assert"
@@ -39,4 +40,20 @@ func TestSaveMemoryChangesNothingWhenItFails(t *testing.T) {
 	trip, err := store.GetMemory(ctx, "a-trip")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"flight", "hotel"}, trip.TransactionIDs, "the trip keeps its flight")
+}
+
+func TestSaveMemoryLeavesPlansAlone(t *testing.T) {
+	store := tempStore(t)
+	march := time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, store.SaveMemory(t.Context(), models.Memory{Id: "car", Title: "Car", PlannedFor: march, PlannedAmount: 15000}))
+	require.NoError(t, store.SaveMemory(t.Context(), models.Memory{Id: "japan", Title: "Japan", PlannedFor: march, PlannedAmount: 8000, TransactionIDs: []string{"flights"}}))
+
+	require.NoError(t, store.SaveMemory(t.Context(), models.Memory{Id: "rego", Title: "Rego", PlannedFor: march, PlannedAmount: 300}))
+	_, err := store.GetMemory(t.Context(), "car")
+	require.NoError(t, err, "a plan with nothing in it is not a memory emptied by another")
+
+	require.NoError(t, store.SaveMemory(t.Context(), models.Memory{Id: "trip", Title: "Trip", TransactionIDs: []string{"flights"}}))
+	japan, err := store.GetMemory(t.Context(), "japan")
+	require.NoError(t, err, "a plan whose purchases are taken is still a plan")
+	assert.Empty(t, japan.TransactionIDs)
 }
