@@ -45,12 +45,17 @@ type Roadmap struct {
 	Now     float64
 
 	// TrendMonthly is the average monthly change over the last TrendMonths
-	// whole months, interest and all. Zero TrendMonths means there was too
-	// little history, and Note says so.
+	// whole months, interest and all, less any one-offs. Zero TrendMonths
+	// means there was too little history, and Note says so.
 	TrendMonthly float64
 	TrendMonths  int
 	Trend        []MonthBalance
 	Note         string
+
+	// OneOffs is what the one-offs left out of the trend came to over its
+	// months, spending negative, and RawTrendMonthly the pace with them in.
+	OneOffs         float64
+	RawTrendMonthly float64
 
 	// PlanMonthly is the budget's weekly saving, as a month. The plan adds it
 	// up as it is, with no growth assumed: what the accounts earn is too
@@ -62,6 +67,9 @@ type Roadmap struct {
 
 // HasTrend reports whether there was enough history to project a trend.
 func (r Roadmap) HasTrend() bool { return r.TrendMonths > 0 }
+
+// HasOneOffs reports whether any one-offs were left out of the trend.
+func (r Roadmap) HasOneOffs() bool { return r.OneOffs != 0 }
 
 // HasPlan reports whether the budget gave a plan to project.
 func (r Roadmap) HasPlan() bool { return r.Plan.Source != "" }
@@ -83,8 +91,10 @@ func lastBalance(months []MonthBalance) float64 {
 
 // BuildRoadmap adds up the accounts given at the end of every month, then
 // projects them months ahead two ways: on at the average pace of the last
-// year, and on at the plan's saving.
-func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, plan RoadmapPlan, months int, now time.Time) Roadmap {
+// year, and on at the plan's saving. The transactions named in oneOffs, such
+// as a year of house repairs, are left out of the pace, as spending not
+// expected again; they still count in the history, which is what happened.
+func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, oneOffs map[string]bool, plan RoadmapPlan, months int, now time.Time) Roadmap {
 	roadmap := Roadmap{Plan: plan, History: roadmapHistory(accounts, transactions, now)}
 	last := len(roadmap.History) - 1
 	roadmap.Now = roadmap.History[last].Balance
@@ -95,7 +105,20 @@ func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, 
 	complete := last - 1
 	if span := min(roadmapTrendMonths, complete); span >= roadmapMinTrendMonths {
 		roadmap.TrendMonths = span
-		roadmap.TrendMonthly = roundCents((roadmap.History[complete].Balance - roadmap.History[complete-span].Balance) / float64(span))
+		from, to := roadmap.History[complete-span+1].Month, roadmap.History[complete+1].Month
+		counted := make(map[string]bool, len(accounts))
+		for _, account := range accounts {
+			counted[account.Id] = true
+		}
+		for _, t := range transactions {
+			if oneOffs[t.Id] && counted[t.Account] && !t.Date.Before(from) && t.Date.Before(to) {
+				roadmap.OneOffs += t.Amount
+			}
+		}
+		roadmap.OneOffs = roundCents(roadmap.OneOffs)
+		change := roadmap.History[complete].Balance - roadmap.History[complete-span].Balance
+		roadmap.RawTrendMonthly = roundCents(change / float64(span))
+		roadmap.TrendMonthly = roundCents((change - roadmap.OneOffs) / float64(span))
 		for i := 1; i <= months; i++ {
 			roadmap.Trend = append(roadmap.Trend, MonthBalance{
 				Month:   start.AddDate(0, i, 0),
@@ -300,7 +323,7 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	data.Roadmap = BuildRoadmap(chosen, transactions, plan, data.Years*12, clock.Now())
+	data.Roadmap = BuildRoadmap(chosen, transactions, nil, plan, data.Years*12, clock.Now())
 	data.chart()
 	return c.Render(http.StatusOK, "roadmap", data)
 }
