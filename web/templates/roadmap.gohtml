@@ -79,9 +79,11 @@
     {{ end }}
 
     <!-- What counts: opt in one account at a time, so funds kept aside for
-         retirement can be left off. -->
+         retirement can be left off. It saves as it changes, as switches and
+         ticks look like they take effect at once, and a Save button below
+         them went unpressed. -->
     <form class="b-card b-card-pad mb-3" id="roadmap-settings"
-          hx-post="/roadmap/settings" hx-target="#main">
+          hx-post="/roadmap/settings" hx-trigger="change" hx-target="#main">
         <input type="hidden" name="years" value="{{ .Years }}">
         {{ template "cardHead" (dict "Title" "What counts" "Sub" "The accounts added up as your money, and spending not to expect again." "Chip" "bi-sliders" "Accent" "slate") }}
         {{ if .Accounts }}
@@ -134,9 +136,6 @@
         </p>
         {{ end }}
 
-        <div class="d-flex justify-content-end">
-            <button type="submit" class="btn btn-sm btn-primary">Save</button>
-        </div>
     </form>
 
     {{ if .Chosen }}
