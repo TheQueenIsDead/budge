@@ -1953,7 +1953,7 @@ a.b-acct:focus-visible,
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
-    gap: .5rem .75rem;
+    gap: var(--b-space-2) var(--b-space-3);
 }
 
 .b-outlook-plan > span {

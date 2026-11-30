@@ -63,114 +63,116 @@
             <canvas id="roadmap-chart" hx-preserve="true"></canvas>
         </div>
         {{ if or .Roadmap.HasTrend .Roadmap.HasPlan }}
-        <div class="row g-2 mt-1 small text-body-secondary">
-            {{ if .Roadmap.HasTrend }}
-            <div class="col-sm-6">At your recent pace{{ if .Roadmap.HasOneOffs }}, without memories{{ end }}: <strong class="text-body">{{ fmtCurrency .Roadmap.TrendEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
-            {{ end }}
-            {{ if .Roadmap.HasPlan }}
-            <div class="col-sm-6">On plan: <strong class="text-body">{{ fmtCurrency .Roadmap.PlanEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
-            {{ end }}
-        </div>
+        <p class="b-card-sub mt-2 mb-0">
+            {{ if .Roadmap.HasTrend }}At your recent pace{{ if .Roadmap.HasOneOffs }}, without memories{{ end }}, {{ fmtCurrency .Roadmap.TrendEnd }} by {{ .Ahead.Format "Jan 2006" }}.{{ end }}
+            {{ if .Roadmap.HasPlan }}On plan, {{ fmtCurrency .Roadmap.PlanEnd }}.{{ end }}
+        </p>
         {{ end }}
     </div>
 
     <!-- Plans: goals and one-offs still to come, each a memory planned
          ahead, taken off the projections from its month. They are made and
          changed on the memory's page, as the timeline's are. -->
-    <div class="b-card b-card-pad mb-3" id="roadmap-plans">
-        <div class="b-card-head flex-wrap">
-            {{ template "cardTitle" (dict "Title" "Plans" "Sub" "Goals and one-offs to come, taken off your projections from their month." "Chip" "bi-calendar-event" "Accent" "plum") }}
-            <a class="small" href="/memories/plan?return=/roadmap" hx-boost="true" hx-target="#main">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i>Plan something
-            </a>
-        </div>
+    <div class="b-card mb-3" id="roadmap-plans">
+        {{ template "listHead" (dict "Title" "Plans" "Chip" "bi-calendar-event" "Accent" "plum"
+            "AddHref" "/memories/plan?return=/roadmap" "AddLabel" "Plan something") }}
         {{ if .Plans }}
-        <div class="d-flex flex-column gap-2">
+        <ul class="b-acct-list">
             {{ range .Plans }}
             {{ $kind := .MemoryKind }}
-            <a class="d-flex align-items-center gap-2 border rounded px-3 py-2 text-reset text-decoration-none"
-               href="/memories/{{ .Id }}/edit?return=/roadmap" hx-boost="true" hx-target="#main">
-                <i class="bi {{ $kind.Icon }} flex-shrink-0" aria-hidden="true"></i>
-                <span class="min-width-0 flex-grow-1">
-                    <span class="d-block text-truncate fw-semibold">{{ .Title }}</span>
-                    <span class="d-block text-truncate small text-body-secondary">
-                        {{ $kind.Label }} · {{ .PlannedFor.Format "Jan 2006" }}{{ if and ($.Passed .) (not .TransactionIDs) }} · waiting for its purchases{{ end }}
-                    </span>
-                </span>
-                <span class="flex-shrink-0 small">{{ fmtCurrency .PlannedAmount }}</span>
-                <i class="bi bi-chevron-right text-muted flex-shrink-0" aria-hidden="true"></i>
-            </a>
+            {{ $waiting := "" }}
+            {{ if and ($.Passed .) (not .TransactionIDs) }}{{ $waiting = dict "Note" "waiting for its purchases" "Tone" "bad" "Icon" "bi-hourglass" }}{{ end }}
+            <li>
+                {{ template "listRow" (dict "Href" (printf "/memories/%s/edit?return=/roadmap" .Id) "Accent" $kind.Accent
+                    "Chip" $kind.Icon "ChipSm" true "Title" .Title
+                    "Meta" (printf "%s · %s" $kind.Label (.PlannedFor.Format "Jan 2006")) "Pill" $waiting
+                    "Figure" (fmtCurrency .PlannedAmount)) }}
+            </li>
             {{ end }}
-        </div>
+        </ul>
         {{ else }}
-        <p class="small text-body-secondary mb-0">Nothing planned. Plan a trip, a goal or a repair to see it taken off your projections.</p>
+            {{ template "empty" (dict "Icon" "bi-calendar-event" "Title" "Nothing planned"
+                "Text" "Plan a trip, a goal or a repair to see it taken off your projections.") }}
         {{ end }}
     </div>
     {{ else }}
     <div class="b-card b-card-pad mb-3">
         {{ template "empty" (dict "Icon" "bi-signpost-split" "Title" "Choose what counts"
-            "Text" "Tick the accounts that count as your money below, and the roadmap will chart where they're heading.") }}
+            "Text" "Switch on the accounts that count as your money below, and the roadmap will chart where they're heading.") }}
     </div>
     {{ end }}
 
     <!-- What counts: opt in one account at a time, so funds kept aside for
-         retirement can be left off. It saves as it changes, as switches and
-         ticks look like they take effect at once, and a Save button below
-         them went unpressed. -->
-    <form class="b-card b-card-pad mb-3" id="roadmap-settings"
-          hx-post="/roadmap/settings" hx-trigger="change" hx-target="#main">
+         retirement can be left off, and the kinds of memory whose spending
+         is left out of the pace. Each is a switch on a row drawn as the
+         portfolio draws accounts, and saves as it changes: a Save button
+         below them went unpressed. -->
+    <form class="mb-3" id="roadmap-settings" hx-post="/roadmap/settings" hx-trigger="change" hx-target="#main">
         <input type="hidden" name="years" value="{{ .Years }}">
-        {{ template "cardHead" (dict "Title" "What counts" "Sub" "The accounts added up as your money, and spending not to expect again." "Chip" "bi-sliders" "Accent" "slate") }}
-        {{ if .Accounts }}
-        <div class="row g-2 mb-3">
-            {{ range .Accounts }}
-            <div class="col-md-6">
-                <label class="d-flex align-items-center gap-2 border rounded px-3 py-2 h-100" for="roadmap-{{ .Id }}">
-                    <input class="form-check-input mt-0 flex-shrink-0" type="checkbox" name="accounts" value="{{ .Id }}" id="roadmap-{{ .Id }}"
-                           {{ if .Chosen }}checked{{ end }}>
-                    {{ with .Connection.Logo }}<img class="rounded-circle account-logo" width="16" height="16" src="{{ . }}" alt="">{{ end }}
-                    <span class="min-width-0 flex-grow-1">
-                        <span class="d-block text-truncate fw-semibold">{{ .Name }}</span>
-                        <span class="d-block text-truncate small text-body-secondary">{{ .Connection.Name }}{{ with .FormattedAccount }} · {{ . }}{{ end }}</span>
-                    </span>
-                    <span class="flex-shrink-0 small text-end">
-                        {{ fmtCurrency .Counted }}
-                        {{ if .Drawable }}<span class="d-block text-body-secondary">available</span>{{ end }}
-                    </span>
-                </label>
-            </div>
+
+        <div class="b-card mb-3">
+            {{ template "listHead" (dict "Title" "Accounts that count" "Chip" "bi-wallet2" "Accent" "slate"
+                "Total" (printf "%d of %d" .Chosen (len .Accounts))) }}
+            {{ if .Accounts }}
+            <ul class="b-acct-list">
+                {{ range .Accounts }}
+                <li>
+                    <label class="b-acct" for="roadmap-{{ .Id }}">
+                        <span class="b-chip {{ if lt .Counted 0.0 }}b-accent-brick{{ else }}b-accent-slate{{ end }}"><i class="bi {{ .Icon }}" aria-hidden="true"></i></span>
+                        <div class="b-acct-body">
+                            <div class="b-acct-name">{{ .Name }}</div>
+                            <div class="b-acct-meta">
+                                <span>{{ .Connection.Name }}</span>
+                                {{ with .FormattedAccount }}<span class="font-monospace">{{ . }}</span>{{ end }}
+                            </div>
+                        </div>
+                        <div class="b-acct-figures">
+                            <div class="b-acct-balance{{ if lt .Counted 0.0 }} text-danger{{ end }}">{{ fmtCurrency .Counted }}</div>
+                            {{ if .Drawable }}<div class="b-delta-note">available</div>{{ end }}
+                        </div>
+                        <span class="form-check form-switch m-0 flex-shrink-0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="accounts" value="{{ .Id }}" id="roadmap-{{ .Id }}"
+                                   aria-label="Count {{ .Name }}"{{ if .Chosen }} checked{{ end }}>
+                        </span>
+                    </label>
+                </li>
+                {{ end }}
+            </ul>
+            {{ else }}
+                {{ template "empty" (dict "Icon" "bi-bank" "Title" "No accounts yet"
+                    "Text" "Sync with Akahu from settings to bring your accounts in.") }}
             {{ end }}
         </div>
-        {{ else }}
-            {{ template "empty" (dict "Icon" "bi-bank" "Title" "No accounts yet"
-                "Text" "Sync with Akahu from settings to bring your accounts in.") }}
-        {{ end }}
 
         <!-- Memories: the spending grouped on the timeline is taken as not
-             expected again, and left out of the pace, kind by kind. -->
-        <h4 class="b-field-label mt-1 mb-1">Leave out of your pace</h4>
-        <p class="small text-body-secondary mb-2">Spending in these kinds of memory, as not expected again. It still shows in the history.</p>
-        {{ if .Kinds }}
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            {{ range .Kinds }}
-            <input type="hidden" name="offered_kinds" value="{{ .Key }}">
-            <label class="d-flex align-items-center gap-2 border rounded-pill px-3 py-1" for="roadmap-kind-{{ .Key }}">
-                <span class="form-check form-switch m-0">
-                    <input class="form-check-input" type="checkbox" role="switch" name="left_out" value="{{ .Key }}" id="roadmap-kind-{{ .Key }}"
-                           {{ if .LeftOut }}checked{{ end }}>
-                </span>
-                <i class="bi {{ .Icon }} b-accent-{{ .Accent }}" aria-hidden="true"></i>
-                <span>{{ .Label }}</span>
-                <span class="small text-body-secondary">{{ .Count }}</span>
-            </label>
+             expected again, and left out of the pace, kind by kind. It still
+             shows in the history. -->
+        <div class="b-card">
+            {{ template "listHead" (dict "Title" "Left out of your pace" "Chip" "bi-bookmark-star" "Accent" "sage") }}
+            {{ if .Kinds }}
+            <ul class="b-acct-list">
+                {{ range .Kinds }}
+                <li>
+                    <input type="hidden" name="offered_kinds" value="{{ .Key }}">
+                    <label class="b-acct b-accent-{{ .Accent }}" for="roadmap-kind-{{ .Key }}">
+                        <span class="b-chip b-chip-sm"><i class="bi {{ .Icon }}" aria-hidden="true"></i></span>
+                        <div class="b-acct-body">
+                            <div class="b-acct-name">{{ .Label }}</div>
+                            <div class="b-acct-meta"><span>{{ .Count }} {{ if eq .Count 1 }}memory{{ else }}memories{{ end }}</span></div>
+                        </div>
+                        <span class="form-check form-switch m-0 flex-shrink-0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="left_out" value="{{ .Key }}" id="roadmap-kind-{{ .Key }}"
+                                   aria-label="Leave {{ .Label }} out of your pace"{{ if .LeftOut }} checked{{ end }}>
+                        </span>
+                    </label>
+                </li>
+                {{ end }}
+            </ul>
+            {{ else }}
+                {{ template "empty" (dict "Icon" "bi-bookmark-star" "Title" "No memories yet"
+                    "Text" "Group spending into a memory on the timeline to leave it out of your pace.") }}
             {{ end }}
         </div>
-        {{ else }}
-        <p class="small mb-3">
-            <a href="/timeline" hx-boost="true" hx-target="#main">Group spending into a memory on the timeline</a> to leave it out of your pace.
-        </p>
-        {{ end }}
-
     </form>
 
     {{ if .Chosen }}

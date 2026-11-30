@@ -297,6 +297,9 @@ func (m RoadmapMemory) MemoryKind() models.MemoryKind { return models.MemoryKind
 func (a RoadmapAccount) Counted() float64 { return RoadmapBalance(a.Account) }
 func (a RoadmapAccount) Drawable() bool   { return a.Counted() != a.Balance.Current }
 
+// Icon is the account's mark, as the portfolio wears it.
+func (a RoadmapAccount) Icon() string { return AccountTypeIcon(a.Type) }
+
 // RoadmapData is the view-model rendered by GET /roadmap. The chart's series
 // run over Labels together, each null where it has nothing to show, so the
 // history and both projections meet at the month in progress.

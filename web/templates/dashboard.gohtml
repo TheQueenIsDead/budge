@@ -78,13 +78,8 @@
          full on the transactions page. -->
     {{ if .ComingUp }}
         <div class="b-card mb-3" id="dashboard-coming-up">
-            <div class="b-conn">
-                <span class="b-chip b-chip-sm"><i class="bi bi-calendar-event" aria-hidden="true"></i></span>
-                <h3 class="b-conn-name flex-grow-1">Coming up</h3>
-                <a class="b-pill flex-shrink-0" href="/transactions?view=recurring" hx-boost="true" hx-target="#main">
-                    Recurring <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                </a>
-            </div>
+            {{ template "listHead" (dict "Title" "Coming up" "Chip" "bi-calendar-event"
+                "LinkHref" "/transactions?view=recurring" "LinkLabel" "Recurring") }}
             <ul class="b-acct-list">
                 {{ range .ComingUp }}
                     <li>

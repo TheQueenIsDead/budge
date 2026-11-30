@@ -101,7 +101,7 @@ func TestRoadmapLeavesEveryMemoryOutOfThePaceUnasked(t *testing.T) {
 
 	assert.Contains(t, page, "leaving out $2,000.00 of memories")
 	assert.Contains(t, page, "Pace without memories")
-	assert.Regexp(t, `value="home" id="roadmap-kind-home"\s+checked`, page, "Home is switched on, as left out")
+	assert.Regexp(t, `id="roadmap-kind-home"[^>]*checked`, page, "Home is switched on, as left out")
 	assert.Contains(t, page, "Roof repairs (Home) -$2,000.00, left out of pace", "and it is marked on the chart")
 }
 

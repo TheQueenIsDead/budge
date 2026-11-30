@@ -333,33 +333,41 @@
 <div class="b-card b-card-pad">
     <div class="b-card-head flex-wrap">
         {{template "cardTitle" (dict "Title" "Savings outlook" "Sub" "What your budget plans to save, against what you're saving." "Chip" "bi-signpost-split" "Accent" "slate")}}
-        <a class="small" href="/roadmap" hx-boost="true" hx-target="#main">Roadmap <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="b-pill flex-shrink-0" href="/roadmap" hx-boost="true" hx-target="#main">
+            Roadmap <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
     </div>
     {{if not .Configured}}
-    <p class="small text-body-secondary mb-0">
+    <p class="b-card-sub mb-0">
         <a href="/roadmap" hx-boost="true" hx-target="#main">Choose the accounts that count as your money</a> to see how your saving is tracking.
     </p>
     {{else}}
     <div class="b-outlook">
-        <span class="small text-body-secondary">Plan</span>
+        <span class="b-eyebrow">Plan</span>
         <div class="b-target-bar b-outlook-plan" aria-hidden="true"><span style="width:{{printf "%.0f" .PlanWidth}}%"></span></div>
-        <span class="small fw-semibold text-end">{{if .HasPlan}}{{fmtCurrency .PlanWeekly}}/wk{{else}}—{{end}}</span>
+        <span class="b-num fw-semibold text-end">{{if .HasPlan}}{{fmtCurrency .PlanWeekly}}/wk{{else}}—{{end}}</span>
 
-        <span class="small text-body-secondary">Actual</span>
+        <span class="b-eyebrow">Actual</span>
         <div class="b-target-bar{{if and .HasPlan (lt .Gap 0.0)}} b-outlook-behind{{end}}" aria-hidden="true"><span style="width:{{printf "%.0f" .PaceWidth}}%"></span></div>
-        <span class="small fw-semibold text-end">{{if .HasPace}}{{fmtCurrency .PaceWeekly}}/wk{{else}}—{{end}}</span>
+        <span class="b-num fw-semibold text-end">{{if .HasPace}}{{fmtCurrency .PaceWeekly}}/wk{{else}}—{{end}}</span>
     </div>
-    <p class="small text-body-secondary mt-2 mb-0">
+    <div class="d-flex align-items-center flex-wrap gap-2 mt-2">
         {{if and .HasPlan .HasPace}}
-            <span class="fw-semibold {{if lt .Gap 0.0}}text-danger{{else}}text-success{{end}}">{{fmtCurrencyAbs .Gap}}/wk {{if lt .Gap 0.0}}behind{{else}}ahead of{{end}} plan</span> ·
+            {{if lt .Gap 0.0}}
+                {{template "delta" (dict "Note" (printf "%s/wk behind plan" (fmtCurrencyAbs .Gap)) "Tone" "bad")}}
+            {{else}}
+                {{template "delta" (dict "Note" (printf "%s/wk ahead of plan" (fmtCurrencyAbs .Gap)) "Tone" "good")}}
+            {{end}}
         {{end}}
-        {{if .HasPace}}
-            On pace for {{fmtCurrency .PaceEnd}} by {{.Ahead.Format "Jan 2006"}}{{if lt .LeftOut 0.0}}, leaving out {{fmtCurrencyAbs .LeftOut}} of memories{{end}}.
-        {{else}}
-            Needs a few months of history to find your pace.
-        {{end}}
-        {{if not .HasPlan}}<a href="/budget/income" hx-boost="true" hx-target="#main">Set up your income</a> to plan.{{end}}
-    </p>
+        <span class="b-card-sub">
+            {{if .HasPace}}
+                On pace for {{fmtCurrency .PaceEnd}} by {{.Ahead.Format "Jan 2006"}}{{if lt .LeftOut 0.0}}, leaving out {{fmtCurrencyAbs .LeftOut}} of memories{{end}}.
+            {{else}}
+                Needs a few months of history to find your pace.
+            {{end}}
+            {{if not .HasPlan}}<a href="/budget/income" hx-boost="true" hx-target="#main">Set up your income</a> to plan.{{end}}
+        </span>
+    </div>
     {{end}}
 </div>
 {{end}}

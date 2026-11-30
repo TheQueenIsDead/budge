@@ -59,9 +59,8 @@
                  projections until purchases are ticked for it. */}}
             <div class="row g-2 mb-3">
                 <div class="col-6">
-                    <label class="b-field-label" for="memory-planned-for">Month</label>
-                    <input id="memory-planned-for" name="planned_for" type="month" class="form-control form-control-sm" required
-                           value="{{ .Memory.PlannedFor.Format "2006-01" }}"{{ if .New }} min="{{ .Month.Format "2006-01" }}"{{ end }}>
+                    {{ template "field" (dict "ID" "memory-planned-for" "Label" "Month" "Name" "planned_for" "Type" "month" "Size" "sm"
+                        "Value" (.Memory.PlannedFor.Format "2006-01") "Required" true) }}
                 </div>
                 <div class="col-6">
                     {{ $cost := "" }}{{ if gt .Memory.PlannedAmount 0.0 }}{{ $cost = printf "%.2f" .Memory.PlannedAmount }}{{ end }}
@@ -83,18 +82,18 @@
             {{ range .Rows }}{{ template "memory.row" (dict "Row" . "Tags" .CategoryTags "Ticked" true) }}{{ end }}
         </div>
         {{ if and .Plan (not .Rows) }}
-            <p class="small text-body-secondary mb-4">
+            <p class="b-card-sub mb-4">
                 {{ if .Nearby }}Nothing yet. Tick what it turned out to be from what was bought that month.
                 {{ else }}Nothing yet. Once {{ .Memory.PlannedFor.Format "January" }} comes, what was bought then is listed here to tick.{{ end }}
             </p>
         {{ else if and .Plan .Rows }}
             {{ $gap := .PlanGap }}
-            <p class="small mb-4">
-                Planned {{ .Memory.PlannedAmount | fmtCurrency }} ·
-                <span class="fw-semibold {{ if gt $gap 0.0 }}text-danger{{ else }}text-success{{ end }}">
-                    {{ if gt $gap 0.0 }}{{ $gap | fmtCurrency }} over{{ else if lt $gap 0.0 }}{{ $gap | fmtCurrencyAbs }} under{{ else }}on the money{{ end }}
-                </span>
-            </p>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-4">
+                <span class="b-card-sub">Planned {{ .Memory.PlannedAmount | fmtCurrency }}</span>
+                {{ if gt $gap 0.0 }}{{ template "delta" (dict "Note" (printf "%s over" (fmtCurrency $gap)) "Tone" "bad") }}
+                {{ else if lt $gap 0.0 }}{{ template "delta" (dict "Note" (printf "%s under" (fmtCurrencyAbs $gap)) "Tone" "good") }}
+                {{ else }}{{ template "delta" (dict "Note" "on the money" "Tone" "good") }}{{ end }}
+            </div>
         {{ end }}
 
         {{ if .Nearby }}

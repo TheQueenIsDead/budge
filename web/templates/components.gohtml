@@ -174,7 +174,9 @@
      Total     the figure on the right, already formatted, so a count of
                nought still shows.
      TotalTone a class for the figure, such as text-danger.
-     AddHref   where adding to the list goes, with AddLabel saying what. */}}
+     AddHref   where adding to the list goes, with AddLabel saying what.
+     LinkHref  where the whole of what the list samples is, with LinkLabel
+               naming it, drawn as a pill with an arrow. */}}
 {{ define "listHead" }}
 <div class="b-conn">
     {{- with .Logo }}
@@ -191,6 +193,11 @@
     <a class="btn btn-sm btn-outline-secondary flex-shrink-0" href="{{ . }}" hx-boost="true" hx-target="#main"
        title="{{ $.AddLabel }}" aria-label="{{ $.AddLabel }}">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
+    </a>
+    {{- end }}
+    {{- with .LinkHref }}
+    <a class="b-pill flex-shrink-0" href="{{ . }}" hx-boost="true" hx-target="#main">
+        {{ $.LinkLabel }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
     </a>
     {{- end }}
 </div>
