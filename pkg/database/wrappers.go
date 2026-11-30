@@ -215,6 +215,24 @@ func (s *Store) SaveRecurringMarks(ctx context.Context, marks models.RecurringMa
 	return Update[models.RecurringMarks](ctx, s.db, marks)
 }
 
+// GetRoadmapSettings reads what the roadmap counts. Unset means no accounts
+// chosen and the default growth rate; settings that cannot be read are an
+// error, rather than defaults, which the next save would write over them.
+func (s *Store) GetRoadmapSettings(ctx context.Context) (models.RoadmapSettings, error) {
+	settings, found, err := GetOptional[models.RoadmapSettings](ctx, s.db, models.RoadmapSettings{}.Key())
+	if err != nil {
+		return models.RoadmapSettings{}, fmt.Errorf("reading roadmap settings: %w", err)
+	}
+	if !found {
+		settings.GrowthRate = models.DefaultRoadmapGrowthRate
+	}
+	return settings, nil
+}
+
+func (s *Store) SaveRoadmapSettings(ctx context.Context, settings models.RoadmapSettings) error {
+	return Update[models.RoadmapSettings](ctx, s.db, settings)
+}
+
 // CreateNotification records a notification and drops the oldest once the log
 // is over its cap.
 func (s *Store) CreateNotification(ctx context.Context, notification models.Notification) error {
@@ -320,6 +338,9 @@ func (s *Store) ExportBackup(ctx context.Context) (models.Backup, error) {
 	if backup.Recurring, err = exported[models.RecurringMarks](ctx, s); err != nil {
 		return backup, err
 	}
+	if backup.Roadmap, err = exported[models.RoadmapSettings](ctx, s); err != nil {
+		return backup, err
+	}
 	return backup, nil
 }
 
@@ -389,6 +410,13 @@ func (s *Store) ImportBackup(ctx context.Context, backup models.Backup) error {
 		recurring = append(recurring, current)
 	}
 
+	// The accounts chosen are one choice, like the category list, so a
+	// backup's replaces this one's.
+	var roadmap []models.RoadmapSettings
+	if backup.Roadmap != nil {
+		roadmap = append(roadmap, *backup.Roadmap)
+	}
+
 	err = update(ctx, s.db, "backup", func(tx *bolt.Tx) error {
 		return errors.Join(
 			putAll(tx, backup.Memories),
@@ -400,6 +428,7 @@ func (s *Store) ImportBackup(ctx context.Context, backup models.Backup) error {
 			putAll(tx, categories),
 			putAll(tx, list),
 			putAll(tx, recurring),
+			putAll(tx, roadmap),
 		)
 	})
 	if err == nil && len(list) > 0 {

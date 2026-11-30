@@ -33,6 +33,9 @@ type Backup struct {
 	// Recurring came after version 1 was first written. A backup from before
 	// it has none, which imports as nothing marked, so the version stands.
 	Recurring *RecurringMarks `json:"recurring,omitempty"`
+
+	// Roadmap came later still, and is likewise absent from older backups.
+	Roadmap *RoadmapSettings `json:"roadmap,omitempty"`
 }
 
 // BackupCounts says what a backup holds, for telling the owner what an import
