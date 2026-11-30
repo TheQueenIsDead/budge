@@ -23,6 +23,14 @@ const (
 	roadmapMinTrendMonths = 3
 )
 
+// RoadmapUpcoming is a planned memory still to come: the month it is planned
+// for and what is left to spend on it, positive.
+type RoadmapUpcoming struct {
+	Memory models.Memory
+	Month  time.Time
+	Amount float64
+}
+
 // RoadmapPlan is what the budget says will be saved each week, and where that
 // came from: the savings goal, or what is left of take-home pay once the
 // targets are met. No source means the budget is not set up, and there is no
@@ -57,6 +65,10 @@ type Roadmap struct {
 	// months, spending negative, and RawTrendMonthly the pace with them in.
 	OneOffs         float64
 	RawTrendMonthly float64
+
+	// Upcoming are the planned memories still to come within the
+	// projections, each taken off both of them from its month on.
+	Upcoming []RoadmapUpcoming
 
 	// PlanMonthly is the budget's weekly saving, as a month. The plan adds it
 	// up as it is, with no growth assumed: what the accounts earn is too
@@ -95,11 +107,28 @@ func lastBalance(months []MonthBalance) float64 {
 // year, and on at the plan's saving. The transactions named in oneOffs, such
 // as a year of house repairs, are left out of the pace, as spending not
 // expected again; they still count in the history, which is what happened.
-func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, oneOffs map[string]bool, plan RoadmapPlan, months int, now time.Time) Roadmap {
+// What is upcoming is taken off both projections from its month on, so the
+// one-offs to come are planned for rather than averaged in.
+func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, oneOffs map[string]bool, upcoming []RoadmapUpcoming, plan RoadmapPlan, months int, now time.Time) Roadmap {
 	roadmap := Roadmap{Plan: plan, History: roadmapHistory(accounts, transactions, now)}
 	last := len(roadmap.History) - 1
 	roadmap.Now = roadmap.History[last].Balance
 	start := roadmap.History[last].Month
+
+	// Something planned for the month in progress is still to come, and
+	// lands at the first month projected; anything planned beyond the end of
+	// the projections, or already past, does not.
+	end := start.AddDate(0, months, 0)
+	for _, u := range upcoming {
+		if u.Month.Before(start) || u.Month.After(end) || u.Amount <= 0 {
+			continue
+		}
+		if !u.Month.After(start) {
+			u.Month = start.AddDate(0, 1, 0)
+		}
+		roadmap.Upcoming = append(roadmap.Upcoming, u)
+	}
+	slices.SortFunc(roadmap.Upcoming, func(a, b RoadmapUpcoming) int { return a.Month.Compare(b.Month) })
 
 	// The month in progress is left out of the trend, as its pay or its
 	// bills may not have landed yet.
@@ -121,9 +150,10 @@ func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, 
 		roadmap.RawTrendMonthly = roundCents(change / float64(span))
 		roadmap.TrendMonthly = roundCents((change - roadmap.OneOffs) / float64(span))
 		for i := 1; i <= months; i++ {
+			month := start.AddDate(0, i, 0)
 			roadmap.Trend = append(roadmap.Trend, MonthBalance{
-				Month:   start.AddDate(0, i, 0),
-				Balance: roundCents(roadmap.Now + roadmap.TrendMonthly*float64(i)),
+				Month:   month,
+				Balance: roundCents(roadmap.Now + roadmap.TrendMonthly*float64(i) - spentBy(roadmap.Upcoming, month)),
 			})
 		}
 	} else {
@@ -133,13 +163,25 @@ func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, 
 	if roadmap.HasPlan() {
 		roadmap.PlanMonthly = roundCents(plan.Weekly * 52 / 12)
 		for i := 1; i <= months; i++ {
+			month := start.AddDate(0, i, 0)
 			roadmap.Projected = append(roadmap.Projected, MonthBalance{
-				Month:   start.AddDate(0, i, 0),
-				Balance: roundCents(roadmap.Now + roadmap.PlanMonthly*float64(i)),
+				Month:   month,
+				Balance: roundCents(roadmap.Now + roadmap.PlanMonthly*float64(i) - spentBy(roadmap.Upcoming, month)),
 			})
 		}
 	}
 	return roadmap
+}
+
+// spentBy is what the upcoming memories will have cost by the end of month.
+func spentBy(upcoming []RoadmapUpcoming, month time.Time) float64 {
+	spent := 0.0
+	for _, u := range upcoming {
+		if !u.Month.After(month) {
+			spent += u.Amount
+		}
+	}
+	return spent
 }
 
 // roadmapHistory adds the accounts up at the end of each month, from the
@@ -457,7 +499,7 @@ func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData
 	if err != nil {
 		return data, err
 	}
-	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, plan, data.Years*12, clock.Now())
+	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, nil, plan, data.Years*12, clock.Now())
 	data.chart(roadmapMarkers(data.Roadmap.History, data.Memories, chosen, transactions))
 	return data, nil
 }

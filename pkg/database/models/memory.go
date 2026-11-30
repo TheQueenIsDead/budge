@@ -53,7 +53,17 @@ type Memory struct {
 	Note           string    `json:"note"`
 	TransactionIDs []string  `json:"transaction_ids"`
 	CreatedAt      time.Time `json:"created_at"`
+
+	// PlannedFor is the month a memory still to come is planned for, the
+	// first of it in UTC, and PlannedAmount what it is expected to cost. A
+	// planned memory needs no transactions yet: they are linked once it
+	// happens. Zero PlannedFor is a memory made from what happened.
+	PlannedFor    time.Time `json:"planned_for,omitzero"`
+	PlannedAmount float64   `json:"planned_amount,omitempty"`
 }
+
+// Planned reports whether the memory was planned ahead.
+func (m Memory) Planned() bool { return !m.PlannedFor.IsZero() }
 
 func (m Memory) Key() []byte    { return []byte(m.Id) }
 func (m Memory) Bucket() []byte { return buckets.MemoryBucket }
