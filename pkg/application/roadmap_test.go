@@ -189,8 +189,8 @@ func TestRoadmapMarkersPinMemoriesToTheMonthMostOfTheirMoneyMoved(t *testing.T) 
 		tx("bike", "partner", -7000, 2026, time.April),
 		tx("old", "main", -500, 2025, time.December),
 	}
-	memory := func(title, kind string, chosen bool, ids ...string) RoadmapMemory {
-		return RoadmapMemory{Memory: models.Memory{Title: title, Kind: kind, TransactionIDs: ids}, Chosen: chosen, Total: -100}
+	memory := func(title, kind string, leftOut bool, ids ...string) RoadmapMemory {
+		return RoadmapMemory{Memory: models.Memory{Title: title, Kind: kind, TransactionIDs: ids}, LeftOut: leftOut, Total: -100}
 	}
 	memories := []RoadmapMemory{
 		memory("Japan", "trip", false, "flights", "coffee"),

@@ -69,7 +69,11 @@ func TestRoadmapLooksAheadOnlyAsFarAsOffered(t *testing.T) {
 	assert.NotContains(t, getRoadmap(t, app, "?years=7"), "on to "+ahead, "an unoffered span falls back to the default")
 }
 
-func TestRoadmapSavingOneOffsLeavesThemOutOfThePace(t *testing.T) {
+// roadmapWithRepairs is an instance with five months of pay into one
+// account, a roof repair grouped into a Home memory in among them, and that
+// account counted.
+func roadmapWithRepairs(t *testing.T) *Application {
+	t.Helper()
 	app := newTestApp(t)
 	now := clock.Now()
 	main := account("main", "Main", "Bank", "CHECKING", 1000)
@@ -86,16 +90,30 @@ func TestRoadmapSavingOneOffsLeavesThemOutOfThePace(t *testing.T) {
 	roof.Date = now.AddDate(0, -2, 0)
 	require.NoError(t, app.store.CreateTransaction(t.Context(), roof))
 	require.NoError(t, app.store.SaveMemory(t.Context(), models.Memory{Id: "repairs", Title: "Roof repairs", Kind: "home", TransactionIDs: []string{"roof"}}))
+	require.NoError(t, app.store.SaveRoadmapSettings(t.Context(), models.RoadmapSettings{Accounts: []string{"main"}}))
+	return app
+}
 
-	c, rec := postForm(t, app, url.Values{"accounts": {"main"}, "one_offs": {"repairs"}})
+func TestRoadmapLeavesEveryMemoryOutOfThePaceUnasked(t *testing.T) {
+	page := getRoadmap(t, roadmapWithRepairs(t), "")
+
+	assert.Contains(t, page, "leaving out $2,000.00 of memories")
+	assert.Contains(t, page, "Pace without memories")
+	assert.Regexp(t, `value="home" id="roadmap-kind-home"\s+checked`, page, "Home is switched on, as left out")
+	assert.Contains(t, page, "Roof repairs (Home) -$2,000.00, left out of pace", "and it is marked on the chart")
+}
+
+func TestRoadmapSwitchingAKindOffKeepsItsMemoriesInThePace(t *testing.T) {
+	app := roadmapWithRepairs(t)
+
+	c, rec := postForm(t, app, url.Values{"accounts": {"main"}, "offered_kinds": {"home"}})
 	require.NoError(t, app.RoadmapSaveSettings(c))
 
 	settings, err := app.store.GetRoadmapSettings(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []string{"repairs"}, settings.OneOffs)
+	assert.Equal(t, []string{"home"}, settings.KeptKinds)
 
 	page := rec.Body.String()
-	assert.Contains(t, page, "Roof repairs")
-	assert.Contains(t, page, "leaving out $2,000.00 of one-offs")
-	assert.Contains(t, page, "Pace without one-offs")
+	assert.NotContains(t, page, "of memories")
+	assert.Contains(t, page, "Roof repairs (Home) -$2,000.00\"", "still marked on the chart, but counted")
 }

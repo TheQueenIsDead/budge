@@ -24,7 +24,7 @@ func configured(t *testing.T) *Store {
 	require.NoError(t, store.SaveScheduleSettings(t.Context(), models.ScheduleSettings{AkahuEnabled: true, AkahuInterval: "6h", AkahuLastRun: time.Now()}))
 	require.NoError(t, store.SaveCategorySettings(t.Context(), models.CategorySettings{Rules: []models.CategoryRule{{ID: "loan", Contains: "LOAN INTEREST", Broad: "General", Specific: "Housing"}}}))
 	require.NoError(t, store.SaveRecurringMarks(t.Context(), models.RecurringMarks{Marks: map[string]string{"neon": models.RecurringCancelled}}))
-	require.NoError(t, store.SaveRoadmapSettings(t.Context(), models.RoadmapSettings{Accounts: []string{"acc_saver"}, OneOffs: []string{"japan"}}))
+	require.NoError(t, store.SaveRoadmapSettings(t.Context(), models.RoadmapSettings{Accounts: []string{"acc_saver"}, KeptKinds: []string{"trip"}}))
 	require.NoError(t, store.UpdateAkahuSettings(t.Context(), models.IntegrationAkahuSettings{AppToken: "app_x", UserToken: "user_y", LastSync: time.Now()}))
 	return store
 }
@@ -74,7 +74,7 @@ func TestBackupRoundTrip(t *testing.T) {
 
 	roadmap, err := fresh.GetRoadmapSettings(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, models.RoadmapSettings{Accounts: []string{"acc_saver"}, OneOffs: []string{"japan"}}, roadmap)
+	assert.Equal(t, models.RoadmapSettings{Accounts: []string{"acc_saver"}, KeptKinds: []string{"trip"}}, roadmap)
 }
 
 func TestBackupLeavesTokensOut(t *testing.T) {

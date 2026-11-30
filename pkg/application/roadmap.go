@@ -226,12 +226,20 @@ type RoadmapAccount struct {
 	Chosen bool
 }
 
-// RoadmapMemory is a memory on the roadmap's list, ticked when its spending
-// is left out of the pace as a one-off. Total is what it came to.
+// RoadmapMemory is a memory as the roadmap sees it: what it came to, and
+// whether its kind is left out of the pace.
 type RoadmapMemory struct {
 	models.Memory
-	Chosen bool
-	Total  float64
+	LeftOut bool
+	Total   float64
+}
+
+// RoadmapKind is a kind of memory on the roadmap's switches, on when its
+// memories are left out of the pace, with how many there are.
+type RoadmapKind struct {
+	models.MemoryKind
+	LeftOut bool
+	Count   int
 }
 
 // MemoryKind is the kind of memory it is, for its icon and colour.
@@ -249,6 +257,7 @@ type RoadmapData struct {
 	Roadmap    Roadmap
 	Accounts   []RoadmapAccount
 	Memories   []RoadmapMemory
+	Kinds      []RoadmapKind
 	Chosen     int
 	Years      int
 	YearsShown []int
@@ -269,16 +278,16 @@ type RoadmapData struct {
 // RoadmapMarker is a memory pinned to the month on the chart where most of
 // its money moved.
 type RoadmapMarker struct {
-	Title  string
-	Kind   models.MemoryKind
-	Total  float64
-	OneOff bool
+	Title   string
+	Kind    models.MemoryKind
+	Total   float64
+	LeftOut bool
 }
 
 // Note is the line the marker shows on hover.
 func (m RoadmapMarker) Note() string {
 	note := fmt.Sprintf("%s (%s) %s", m.Title, m.Kind.Label, fmtCurrency(m.Total))
-	if m.OneOff {
+	if m.LeftOut {
 		note += ", left out of pace"
 	}
 	return note
@@ -320,7 +329,7 @@ func roadmapMarkers(history []MonthBalance, memories []RoadmapMemory, accounts [
 		if !ok {
 			continue
 		}
-		markers[i] = append(markers[i], RoadmapMarker{Title: memory.Title, Kind: memory.MemoryKind(), Total: memory.Total, OneOff: memory.Chosen})
+		markers[i] = append(markers[i], RoadmapMarker{Title: memory.Title, Kind: memory.MemoryKind(), Total: memory.Total, LeftOut: memory.LeftOut})
 	}
 	return markers
 }
@@ -346,8 +355,10 @@ func (app *Application) Roadmap(c *echo.Context) error {
 	return app.renderRoadmap(c)
 }
 
-// RoadmapSaveSettings saves which accounts count and which memories are
-// one-offs, then renders the roadmap with them.
+// RoadmapSaveSettings saves which accounts count and which kinds of memory
+// are left out of the pace, then renders the roadmap with them. The switches
+// say what is left out, but what is kept is saved, so a kind the switches did
+// not offer, having no memories yet, starts out left out like the rest.
 func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 	ctx := c.Request().Context()
 	form, err := c.FormValues()
@@ -359,7 +370,12 @@ func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 		return err
 	}
 	settings.Accounts = uniqueValues(form["accounts"])
-	settings.OneOffs = uniqueValues(form["one_offs"])
+	settings.KeptKinds = nil
+	for _, kind := range uniqueValues(form["offered_kinds"]) {
+		if !slices.Contains(form["left_out"], kind) {
+			settings.KeptKinds = append(settings.KeptKinds, kind)
+		}
+	}
 	if err := app.store.SaveRoadmapSettings(ctx, settings); err != nil {
 		return err
 	}
@@ -404,19 +420,25 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 	for _, t := range transactions {
 		amounts[t.Id] = t.Amount
 	}
-	// Newest first, as the one-offs worth leaving out are the recent ones.
-	slices.SortFunc(memories, func(a, b models.Memory) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	oneOffs := make(map[string]bool)
+	counts := make(map[string]int)
 	for _, memory := range memories {
-		item := RoadmapMemory{Memory: memory, Chosen: slices.Contains(settings.OneOffs, memory.Id)}
+		kind := models.MemoryKindByKey(memory.Kind)
+		item := RoadmapMemory{Memory: memory, LeftOut: !slices.Contains(settings.KeptKinds, kind.Key)}
+		counts[kind.Key]++
 		for _, id := range memory.TransactionIDs {
 			item.Total += amounts[id]
-			if item.Chosen {
+			if item.LeftOut {
 				oneOffs[id] = true
 			}
 		}
 		item.Total = roundCents(item.Total)
 		data.Memories = append(data.Memories, item)
+	}
+	for _, kind := range models.MemoryKinds {
+		if counts[kind.Key] > 0 {
+			data.Kinds = append(data.Kinds, RoadmapKind{MemoryKind: kind, LeftOut: !slices.Contains(settings.KeptKinds, kind.Key), Count: counts[kind.Key]})
+		}
 	}
 
 	if data.Chosen == 0 {
