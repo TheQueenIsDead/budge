@@ -216,15 +216,12 @@ func (s *Store) SaveRecurringMarks(ctx context.Context, marks models.RecurringMa
 }
 
 // GetRoadmapSettings reads what the roadmap counts. Unset means no accounts
-// chosen and the default growth rate; settings that cannot be read are an
-// error, rather than defaults, which the next save would write over them.
+// chosen; settings that cannot be read are an error, rather than none, which
+// the next save would write over them.
 func (s *Store) GetRoadmapSettings(ctx context.Context) (models.RoadmapSettings, error) {
-	settings, found, err := GetOptional[models.RoadmapSettings](ctx, s.db, models.RoadmapSettings{}.Key())
+	settings, _, err := GetOptional[models.RoadmapSettings](ctx, s.db, models.RoadmapSettings{}.Key())
 	if err != nil {
 		return models.RoadmapSettings{}, fmt.Errorf("reading roadmap settings: %w", err)
-	}
-	if !found {
-		settings.GrowthRate = models.DefaultRoadmapGrowthRate
 	}
 	return settings, nil
 }

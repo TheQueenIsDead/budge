@@ -65,7 +65,7 @@
             <div class="col-sm-6">At your recent pace: <strong class="text-body">{{ fmtCurrency .Roadmap.TrendEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
             {{ end }}
             {{ if .Roadmap.HasPlan }}
-            <div class="col-sm-6">On plan, growing {{ printf "%g" .GrowthRate }}% a year: <strong class="text-body">{{ fmtCurrency .Roadmap.PlanEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
+            <div class="col-sm-6">On plan: <strong class="text-body">{{ fmtCurrency .Roadmap.PlanEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
             {{ end }}
         </div>
         {{ end }}
@@ -82,7 +82,7 @@
     <form class="b-card b-card-pad mb-3" id="roadmap-settings"
           hx-post="/roadmap/settings" hx-target="#main">
         <input type="hidden" name="years" value="{{ .Years }}">
-        {{ template "cardHead" (dict "Title" "What counts" "Sub" "The accounts added up as your money, and the growth to assume on the plan." "Chip" "bi-sliders" "Accent" "slate") }}
+        {{ template "cardHead" (dict "Title" "What counts" "Sub" "The accounts added up as your money." "Chip" "bi-sliders" "Accent" "slate") }}
         {{ if .Accounts }}
         <div class="row g-2 mb-3">
             {{ range .Accounts }}
@@ -104,12 +104,7 @@
             {{ template "empty" (dict "Icon" "bi-bank" "Title" "No accounts yet"
                 "Text" "Sync with Akahu from settings to bring your accounts in.") }}
         {{ end }}
-        <div class="d-flex align-items-end justify-content-between gap-3 flex-wrap">
-            <div>
-                <label class="b-field-label" for="roadmap-growth">Growth, % a year</label>
-                <input type="number" class="form-control form-control-sm" id="roadmap-growth" name="growth_rate"
-                       step="0.1" min="-20" max="20" inputmode="decimal" value="{{ printf "%g" .GrowthRate }}">
-            </div>
+        <div class="d-flex justify-content-end">
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
         </div>
     </form>

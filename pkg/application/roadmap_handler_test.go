@@ -44,9 +44,8 @@ func TestRoadmapSavingTheChoiceChartsTheChosenAccounts(t *testing.T) {
 	require.NoError(t, app.store.SaveBudgetSalary(t.Context(), models.BudgetSalary{SavingsGoal: 200, SavingsGoalFrequency: "weekly"}))
 
 	c, rec := postForm(t, app, url.Values{
-		"accounts":    {test.EverydayAccount, test.SavingsAccount},
-		"growth_rate": {"4.5"},
-		"years":       {"3"},
+		"accounts": {test.EverydayAccount, test.SavingsAccount},
+		"years":    {"3"},
 	})
 	require.NoError(t, app.RoadmapSaveSettings(c))
 	page := rec.Body.String()
@@ -54,35 +53,11 @@ func TestRoadmapSavingTheChoiceChartsTheChosenAccounts(t *testing.T) {
 	settings, err := app.store.GetRoadmapSettings(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []string{test.EverydayAccount, test.SavingsAccount}, settings.Accounts)
-	assert.Equal(t, 4.5, settings.GrowthRate)
 
 	assert.Contains(t, page, "roadmap-chart")
 	assert.Contains(t, page, "across 2 accounts")
 	assert.Contains(t, page, "your savings goal")
 	assert.Contains(t, page, `value="3"`, "the span looked ahead is kept across the save")
-}
-
-func TestRoadmapGrowthRateThatIsNotANumberKeepsTheOneSaved(t *testing.T) {
-	app := newTestApp(t)
-	require.NoError(t, app.store.SaveRoadmapSettings(t.Context(), models.RoadmapSettings{GrowthRate: 2}))
-
-	c, _ := postForm(t, app, url.Values{"growth_rate": {"lots"}})
-	require.NoError(t, app.RoadmapSaveSettings(c))
-
-	settings, err := app.store.GetRoadmapSettings(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, 2.0, settings.GrowthRate)
-}
-
-func TestRoadmapGrowthRateIsKeptWithinReason(t *testing.T) {
-	app := newTestApp(t)
-
-	c, _ := postForm(t, app, url.Values{"growth_rate": {"450"}})
-	require.NoError(t, app.RoadmapSaveSettings(c))
-
-	settings, err := app.store.GetRoadmapSettings(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, roadmapMaxGrowth, settings.GrowthRate)
 }
 
 func TestRoadmapLooksAheadOnlyAsFarAsOffered(t *testing.T) {

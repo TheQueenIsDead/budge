@@ -38,7 +38,7 @@ func TestRoadmapHistoryAddsAccountsUpAndCountsEachFromWhatItOpenedWith(t *testin
 		dated("new", 1000, 2026, time.May),
 	}
 
-	roadmap := BuildRoadmap(accounts, transactions, RoadmapPlan{}, 0, 0, roadmapNow)
+	roadmap := BuildRoadmap(accounts, transactions, RoadmapPlan{}, 0, roadmapNow)
 
 	assert.Equal(t, []MonthBalance{
 		{Month: month(2026, time.March), Balance: 500 + 0 + 5000},
@@ -50,7 +50,7 @@ func TestRoadmapHistoryAddsAccountsUpAndCountsEachFromWhatItOpenedWith(t *testin
 }
 
 func TestRoadmapWithNoTransactionsIsTodaysBalanceAlone(t *testing.T) {
-	roadmap := BuildRoadmap([]models.Account{roadmapAccount("quiet", 5000)}, nil, RoadmapPlan{}, 0, 12, roadmapNow)
+	roadmap := BuildRoadmap([]models.Account{roadmapAccount("quiet", 5000)}, nil, RoadmapPlan{}, 12, roadmapNow)
 
 	assert.Equal(t, []MonthBalance{{Month: month(2026, time.June), Balance: 5000}}, roadmap.History)
 	assert.False(t, roadmap.HasTrend())
@@ -68,7 +68,7 @@ func TestRoadmapTrendAveragesWholeMonthsAndLeavesTheMonthInProgressOut(t *testin
 		dated("main", 5000, 2026, time.June),
 	}
 
-	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 7400)}, transactions, RoadmapPlan{}, 0, 3, roadmapNow)
+	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 7400)}, transactions, RoadmapPlan{}, 3, roadmapNow)
 
 	require.True(t, roadmap.HasTrend())
 	assert.Equal(t, 4, roadmap.TrendMonths, "January to May is four whole months of change")
@@ -87,33 +87,26 @@ func TestRoadmapTrendNeedsAFewWholeMonths(t *testing.T) {
 		dated("main", 100, 2026, time.June),
 	}
 
-	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 300)}, transactions, RoadmapPlan{}, 0, 12, roadmapNow)
+	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 300)}, transactions, RoadmapPlan{}, 12, roadmapNow)
 
 	assert.False(t, roadmap.HasTrend())
 	assert.Empty(t, roadmap.Trend)
 	assert.NotEmpty(t, roadmap.Note)
 }
 
-func TestRoadmapPlanSavesTheBudgetsWeeklyAmountAndCompoundsIt(t *testing.T) {
-	accounts := []models.Account{roadmapAccount("main", 12000)}
+func TestRoadmapPlanAddsUpTheBudgetsWeeklySaving(t *testing.T) {
 	plan := RoadmapPlan{Weekly: 120, Source: RoadmapPlanGoal}
 
-	flat := BuildRoadmap(accounts, nil, plan, 0, 12, roadmapNow)
-	assert.Equal(t, 520.0, flat.PlanMonthly, "120 a week is 520 a month")
-	require.Len(t, flat.Projected, 12)
-	assert.Equal(t, MonthBalance{Month: month(2026, time.July), Balance: 12520}, flat.Projected[0])
-	assert.Equal(t, 12000+520*12.0, flat.PlanEnd())
+	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 12000)}, nil, plan, 12, roadmapNow)
 
-	grown := BuildRoadmap(accounts, nil, plan, 12, 2, roadmapNow)
-	// 1% a month: 12000 grows 120 and takes 520, then 12640 grows 126.40.
-	assert.Equal(t, []MonthBalance{
-		{Month: month(2026, time.July), Balance: 12640},
-		{Month: month(2026, time.August), Balance: 13286.4},
-	}, grown.Projected)
+	assert.Equal(t, 520.0, roadmap.PlanMonthly, "120 a week is 520 a month")
+	require.Len(t, roadmap.Projected, 12)
+	assert.Equal(t, MonthBalance{Month: month(2026, time.July), Balance: 12520}, roadmap.Projected[0])
+	assert.Equal(t, 12000+520*12.0, roadmap.PlanEnd())
 }
 
 func TestRoadmapWithoutABudgetHasNoPlan(t *testing.T) {
-	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 12000)}, nil, RoadmapPlan{}, 3, 12, roadmapNow)
+	roadmap := BuildRoadmap([]models.Account{roadmapAccount("main", 12000)}, nil, RoadmapPlan{}, 12, roadmapNow)
 
 	assert.False(t, roadmap.HasPlan())
 	assert.Empty(t, roadmap.Projected)

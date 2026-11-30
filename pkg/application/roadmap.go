@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -53,8 +52,9 @@ type Roadmap struct {
 	Trend        []MonthBalance
 	Note         string
 
-	// PlanMonthly is the budget's weekly saving, as a month. The plan grows
-	// it at the assumed rate.
+	// PlanMonthly is the budget's weekly saving, as a month. The plan adds it
+	// up as it is, with no growth assumed: what the accounts earn is too
+	// little to plan on.
 	Plan        RoadmapPlan
 	PlanMonthly float64
 	Projected   []MonthBalance
@@ -83,8 +83,8 @@ func lastBalance(months []MonthBalance) float64 {
 
 // BuildRoadmap adds up the accounts given at the end of every month, then
 // projects them months ahead two ways: on at the average pace of the last
-// year, and on at the plan's saving, growing at growthRate percent a year.
-func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, plan RoadmapPlan, growthRate float64, months int, now time.Time) Roadmap {
+// year, and on at the plan's saving.
+func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, plan RoadmapPlan, months int, now time.Time) Roadmap {
 	roadmap := Roadmap{Plan: plan, History: roadmapHistory(accounts, transactions, now)}
 	last := len(roadmap.History) - 1
 	roadmap.Now = roadmap.History[last].Balance
@@ -108,11 +108,11 @@ func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, 
 
 	if roadmap.HasPlan() {
 		roadmap.PlanMonthly = roundCents(plan.Weekly * 52 / 12)
-		rate := growthRate / 100 / 12
-		balance := roadmap.Now
 		for i := 1; i <= months; i++ {
-			balance = balance*(1+rate) + roadmap.PlanMonthly
-			roadmap.Projected = append(roadmap.Projected, MonthBalance{Month: start.AddDate(0, i, 0), Balance: roundCents(balance)})
+			roadmap.Projected = append(roadmap.Projected, MonthBalance{
+				Month:   start.AddDate(0, i, 0),
+				Balance: roundCents(roadmap.Now + roadmap.PlanMonthly*float64(i)),
+			})
 		}
 	}
 	return roadmap
@@ -194,7 +194,6 @@ type RoadmapData struct {
 	Roadmap    Roadmap
 	Accounts   []RoadmapAccount
 	Chosen     int
-	GrowthRate float64
 	Years      int
 	YearsShown []int
 
@@ -225,9 +224,8 @@ func (app *Application) Roadmap(c *echo.Context) error {
 	return app.renderRoadmap(c)
 }
 
-// RoadmapSaveSettings saves which accounts count and the growth to assume,
-// then renders the roadmap with them. A growth rate that is not a number
-// keeps the one saved, and one out of reason is brought back within it.
+// RoadmapSaveSettings saves which accounts count, then renders the roadmap
+// with them.
 func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 	ctx := c.Request().Context()
 	form, err := c.FormValues()
@@ -239,18 +237,11 @@ func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 		return err
 	}
 	settings.Accounts = uniqueValues(form["accounts"])
-	if rate, err := strconv.ParseFloat(form.Get("growth_rate"), 64); err == nil {
-		settings.GrowthRate = math.Max(-roadmapMaxGrowth, math.Min(rate, roadmapMaxGrowth))
-	}
 	if err := app.store.SaveRoadmapSettings(ctx, settings); err != nil {
 		return err
 	}
 	return app.renderRoadmap(c)
 }
-
-// roadmapMaxGrowth bounds the yearly growth rate: a slipped digit compounded
-// over ten years charts nonsense.
-const roadmapMaxGrowth = 20.0
 
 func (app *Application) renderRoadmap(c *echo.Context) error {
 	ctx := c.Request().Context()
@@ -263,7 +254,7 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 		return err
 	}
 
-	data := RoadmapData{GrowthRate: settings.GrowthRate, Years: roadmapYears[0], YearsShown: slices.Sorted(slices.Values(roadmapYears))}
+	data := RoadmapData{Years: roadmapYears[0], YearsShown: slices.Sorted(slices.Values(roadmapYears))}
 	if years, err := strconv.Atoi(c.FormValue("years")); err == nil && slices.Contains(roadmapYears, years) {
 		data.Years = years
 	}
@@ -289,7 +280,7 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	data.Roadmap = BuildRoadmap(chosen, transactions, plan, settings.GrowthRate, data.Years*12, clock.Now())
+	data.Roadmap = BuildRoadmap(chosen, transactions, plan, data.Years*12, clock.Now())
 	data.chart()
 	return c.Render(http.StatusOK, "roadmap", data)
 }

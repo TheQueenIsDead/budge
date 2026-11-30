@@ -133,9 +133,8 @@ func TestRecurringMarks(t *testing.T) {
 	})
 }
 
-func TestRoadmapSettingsNeverSavedChooseNothingAndAssumeTheDefaultGrowth(t *testing.T) {
+func TestRoadmapSettingsNeverSavedChooseNothing(t *testing.T) {
 	settings, err := tempStore(t).GetRoadmapSettings(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, settings.Accounts)
-	assert.Equal(t, models.DefaultRoadmapGrowthRate, settings.GrowthRate)
 }
