@@ -361,6 +361,7 @@ func NewApplication(store *database.Store, integrations *integrations.Integratio
 	app.http.POST("/budget/salary", app.BudgetSaveSalary)
 	app.http.GET("/budget/cards", app.BudgetCards)
 	app.http.GET("/budget/allocation", app.BudgetAllocation)
+	app.http.GET("/budget/outlook", app.BudgetOutlook)
 	app.http.GET("/budget/periods", app.BudgetPeriods)
 	app.http.POST("/budget/split", app.BudgetSaveSplit)
 	app.http.POST("/budget/savings-goal", app.BudgetSaveSavingsGoal)

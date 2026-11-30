@@ -1913,6 +1913,23 @@ a.b-acct:focus-visible,
     background: var(--b-clay);
 }
 
+/* The budget's savings outlook: the plan and what is being saved, a bar
+   each, labelled either side, the labels lined up down the card. */
+.b-outlook {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.b-outlook-plan > span {
+    background: var(--b-plum);
+}
+
+.b-outlook-behind > span {
+    background: var(--b-clay);
+}
+
 /* A split category's subcategories, each a row of its own, indented under
    it so they read as its parts. */
 .b-target-children {

@@ -383,19 +383,28 @@ func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 }
 
 func (app *Application) renderRoadmap(c *echo.Context) error {
-	ctx := c.Request().Context()
-	settings, err := app.store.GetRoadmapSettings(ctx)
+	years := roadmapYears[0]
+	if y, err := strconv.Atoi(c.FormValue("years")); err == nil && slices.Contains(roadmapYears, y) {
+		years = y
+	}
+	data, err := app.roadmapData(c.Request().Context(), years)
 	if err != nil {
 		return err
+	}
+	return c.Render(http.StatusOK, "roadmap", data)
+}
+
+// roadmapData works the roadmap out from what is stored, looking years
+// ahead. With no accounts chosen it carries only the lists to choose from.
+func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData, error) {
+	data := RoadmapData{Years: years, YearsShown: slices.Sorted(slices.Values(roadmapYears))}
+	settings, err := app.store.GetRoadmapSettings(ctx)
+	if err != nil {
+		return data, err
 	}
 	accounts, err := app.store.ReadAccounts(ctx)
 	if err != nil {
-		return err
-	}
-
-	data := RoadmapData{Years: roadmapYears[0], YearsShown: slices.Sorted(slices.Values(roadmapYears))}
-	if years, err := strconv.Atoi(c.FormValue("years")); err == nil && slices.Contains(roadmapYears, years) {
-		data.Years = years
+		return data, err
 	}
 
 	var chosen []models.Account
@@ -410,11 +419,11 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 
 	transactions, err := app.store.ReadTransactions(ctx)
 	if err != nil {
-		return err
+		return data, err
 	}
 	memories, err := app.store.ReadMemories(ctx)
 	if err != nil {
-		return err
+		return data, err
 	}
 	amounts := make(map[string]float64, len(transactions))
 	for _, t := range transactions {
@@ -442,15 +451,15 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 	}
 
 	if data.Chosen == 0 {
-		return c.Render(http.StatusOK, "roadmap", data)
+		return data, nil
 	}
 	plan, err := app.roadmapPlan(ctx)
 	if err != nil {
-		return err
+		return data, err
 	}
 	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, plan, data.Years*12, clock.Now())
 	data.chart(roadmapMarkers(data.Roadmap.History, data.Memories, chosen, transactions))
-	return c.Render(http.StatusOK, "roadmap", data)
+	return data, nil
 }
 
 // roadmapPlan is what the budget says will be saved: the savings goal when
@@ -514,4 +523,64 @@ func (d *RoadmapData) chart(markers map[int][]RoadmapMarker) {
 			d.MarkerNotes[i] = append(d.MarkerNotes[i], marker.Note())
 		}
 	}
+}
+
+// BudgetOutlook is the roadmap brought to the budget page: what the budget
+// plans to save each week against what the counted accounts have saved,
+// with spending in memories left out, as the roadmap leaves it out.
+type BudgetOutlook struct {
+	Configured bool
+	HasPlan    bool
+	HasPace    bool
+	PlanWeekly float64
+	PaceWeekly float64
+	// LeftOut is what memories came to over the pace's months, spending
+	// negative.
+	LeftOut float64
+	// PaceEnd is where the pace leads by Ahead, a year on.
+	PaceEnd float64
+	Ahead   time.Time
+}
+
+// Gap is how far the pace runs ahead of the plan each week; negative is
+// behind it.
+func (o BudgetOutlook) Gap() float64 { return roundCents(o.PaceWeekly - o.PlanWeekly) }
+
+// PlanWidth and PaceWidth size the bars against the larger of the two, so
+// the longer one fills its track. Saving nothing, or losing ground, is an
+// empty bar.
+func (o BudgetOutlook) PlanWidth() float64 { return o.width(o.PlanWeekly) }
+func (o BudgetOutlook) PaceWidth() float64 { return o.width(o.PaceWeekly) }
+
+func (o BudgetOutlook) width(weekly float64) float64 {
+	most := math.Max(o.PlanWeekly, o.PaceWeekly)
+	if most <= 0 || weekly <= 0 {
+		return 0
+	}
+	return math.Round(weekly / most * 100)
+}
+
+// budgetOutlook reads the outlook off a roadmap a year long.
+func budgetOutlook(data RoadmapData) BudgetOutlook {
+	r := data.Roadmap
+	outlook := BudgetOutlook{Configured: data.Chosen > 0, HasPlan: r.HasPlan(), HasPace: r.HasTrend()}
+	if !outlook.Configured {
+		return outlook
+	}
+	outlook.PlanWeekly = roundCents(r.Plan.Weekly)
+	outlook.PaceWeekly = roundCents(r.TrendMonthly * 12 / 52)
+	outlook.LeftOut = r.OneOffs
+	outlook.PaceEnd = r.TrendEnd()
+	outlook.Ahead = data.Ahead()
+	return outlook
+}
+
+// BudgetOutlook renders the savings outlook on the budget page, redrawn
+// whenever a target changes, as the plan is what the targets leave.
+func (app *Application) BudgetOutlook(c *echo.Context) error {
+	data, err := app.roadmapData(c.Request().Context(), 1)
+	if err != nil {
+		return err
+	}
+	return c.Render(http.StatusOK, "budget.outlook", budgetOutlook(data))
 }

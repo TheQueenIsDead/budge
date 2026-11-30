@@ -63,7 +63,8 @@ func TestRoadmapSavingTheChoiceChartsTheChosenAccounts(t *testing.T) {
 
 func TestRoadmapLooksAheadOnlyAsFarAsOffered(t *testing.T) {
 	app := seededApp(t)
-	ahead := clock.Now().AddDate(10, 0, 0).Format("Jan 2006")
+	// Months are counted in UTC, as the balance history counts them.
+	ahead := clock.Now().UTC().AddDate(10, 0, 0).Format("Jan 2006")
 
 	assert.Contains(t, getRoadmap(t, app, "?years=10"), "on to "+ahead)
 	assert.NotContains(t, getRoadmap(t, app, "?years=7"), "on to "+ahead, "an unoffered span falls back to the default")
@@ -116,4 +117,36 @@ func TestRoadmapSwitchingAKindOffKeepsItsMemoriesInThePace(t *testing.T) {
 	page := rec.Body.String()
 	assert.NotContains(t, page, "of memories")
 	assert.Contains(t, page, "Roof repairs (Home) -$2,000.00\"", "still marked on the chart, but counted")
+}
+
+func TestBudgetOutlookBarsShareOneScale(t *testing.T) {
+	behind := BudgetOutlook{PlanWeekly: 400, PaceWeekly: 300}
+	assert.Equal(t, 100.0, behind.PlanWidth())
+	assert.Equal(t, 75.0, behind.PaceWidth())
+	assert.Equal(t, -100.0, behind.Gap())
+
+	losing := BudgetOutlook{PlanWeekly: 400, PaceWeekly: -50}
+	assert.Equal(t, 0.0, losing.PaceWidth(), "losing ground is an empty bar, not a negative one")
+}
+
+func TestBudgetOutlookWithNothingChosenPointsToTheRoadmap(t *testing.T) {
+	app := newTestApp(t)
+	rec := httptest.NewRecorder()
+	require.NoError(t, app.BudgetOutlook(app.http.NewContext(httptest.NewRequest(http.MethodGet, "/budget/outlook", nil), rec)))
+
+	assert.Contains(t, rec.Body.String(), "Choose the accounts that count as your money")
+}
+
+func TestBudgetOutlookSetsThePlanAgainstThePaceWithoutMemories(t *testing.T) {
+	app := roadmapWithRepairs(t)
+	require.NoError(t, app.store.SaveBudgetSalary(t.Context(), models.BudgetSalary{SavingsGoal: 50, SavingsGoalFrequency: "weekly"}))
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/budget/outlook", nil)
+	req.Header.Set("HX-Request", "true")
+	require.NoError(t, app.BudgetOutlook(app.http.NewContext(req, rec)))
+	page := rec.Body.String()
+
+	assert.Contains(t, page, "$50.00/wk", "the savings goal is the plan")
+	assert.Contains(t, page, "leaving out $2,000.00 of memories")
+	assert.Contains(t, page, `href="/roadmap"`)
 }
