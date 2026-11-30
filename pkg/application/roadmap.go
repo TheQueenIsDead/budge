@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/TheQueenIsDead/budge/pkg/clock"
@@ -465,7 +464,6 @@ func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData
 	data := RoadmapData{
 		Years:      years,
 		YearsShown: slices.Sorted(slices.Values(roadmapYears)),
-		AllKinds:   models.MemoryKinds,
 		Month:      time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC),
 	}
 	settings, err := app.store.GetRoadmapSettings(ctx)
@@ -685,55 +683,4 @@ func (app *Application) BudgetOutlook(c *echo.Context) error {
 		return err
 	}
 	return c.Render(http.StatusOK, "budget.outlook", budgetOutlook(data))
-}
-
-// RoadmapAddPlan plans a memory still to come, for a month and an amount, and
-// renders the roadmap with it taken off the projections.
-func (app *Application) RoadmapAddPlan(c *echo.Context) error {
-	title := strings.TrimSpace(c.FormValue("title"))
-	if title == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "Give the plan a name.")
-	}
-	month, err := time.Parse("2006-01", c.FormValue("month"))
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Choose the month it's planned for.")
-	}
-	now := clock.Now().UTC()
-	if month.Before(time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)) {
-		return echo.NewHTTPError(http.StatusBadRequest, "A plan is for this month or later.")
-	}
-	amount, err := strconv.ParseFloat(c.FormValue("amount"), 64)
-	if err != nil || amount <= 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "Say roughly what it will cost.")
-	}
-	memory := models.Memory{
-		Id:            newID(),
-		Title:         title,
-		Kind:          models.MemoryKindByKey(c.FormValue("kind")).Key,
-		CreatedAt:     time.Now(),
-		PlannedFor:    month,
-		PlannedAmount: roundCents(amount),
-	}
-	if err := app.store.SaveMemory(c.Request().Context(), memory); err != nil {
-		return err
-	}
-	return app.renderRoadmap(c)
-}
-
-// RoadmapDeletePlan drops a plan, and renders the roadmap without it. Only a
-// plan nothing has been linked to goes from here: a memory with purchases in
-// it is deleted from its own page, where they are listed.
-func (app *Application) RoadmapDeletePlan(c *echo.Context) error {
-	ctx := c.Request().Context()
-	memory, err := app.store.GetMemory(ctx, c.Param("id"))
-	if err != nil {
-		return lookupError(err, "That plan no longer exists.")
-	}
-	if !memory.Planned() || len(memory.TransactionIDs) > 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "Delete a memory with purchases in it from its own page.")
-	}
-	if err := app.store.DeleteMemory(ctx, memory.Id); err != nil {
-		return err
-	}
-	return app.renderRoadmap(c)
 }

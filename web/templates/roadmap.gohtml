@@ -73,53 +73,36 @@
     </div>
 
     <!-- Plans: goals and one-offs still to come, each a memory planned
-         ahead, taken off the projections from its month. -->
+         ahead, taken off the projections from its month. They are made and
+         changed on the memory's page, as the timeline's are. -->
     <div class="b-card b-card-pad mb-3" id="roadmap-plans">
-        {{ template "cardHead" (dict "Title" "Plans" "Sub" "Goals and one-offs to come, taken off your projections from their month." "Chip" "bi-calendar-event" "Accent" "plum") }}
+        <div class="b-card-head flex-wrap">
+            {{ template "cardTitle" (dict "Title" "Plans" "Sub" "Goals and one-offs to come, taken off your projections from their month." "Chip" "bi-calendar-event" "Accent" "plum") }}
+            <a class="small" href="/memories/plan?return=/roadmap" hx-boost="true" hx-target="#main">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>Plan something
+            </a>
+        </div>
         {{ if .Plans }}
-        <div class="d-flex flex-column gap-2 mb-3">
+        <div class="d-flex flex-column gap-2">
             {{ range .Plans }}
             {{ $kind := .MemoryKind }}
-            <div class="d-flex align-items-center gap-2 border rounded px-3 py-2">
+            <a class="d-flex align-items-center gap-2 border rounded px-3 py-2 text-reset text-decoration-none"
+               href="/memories/{{ .Id }}/edit?return=/roadmap" hx-boost="true" hx-target="#main">
                 <i class="bi {{ $kind.Icon }} flex-shrink-0" aria-hidden="true"></i>
                 <span class="min-width-0 flex-grow-1">
                     <span class="d-block text-truncate fw-semibold">{{ .Title }}</span>
                     <span class="d-block text-truncate small text-body-secondary">
-                        {{ $kind.Label }} · {{ .PlannedFor.Format "Jan 2006" }}{{ if $.Passed . }} · passed{{ end }}
+                        {{ $kind.Label }} · {{ .PlannedFor.Format "Jan 2006" }}{{ if and ($.Passed .) (not .TransactionIDs) }} · waiting for its purchases{{ end }}
                     </span>
                 </span>
                 <span class="flex-shrink-0 small">{{ fmtCurrency .PlannedAmount }}</span>
-                {{ if not .TransactionIDs }}
-                <button type="button" class="btn btn-sm btn-link text-body-secondary p-0 ms-2 flex-shrink-0"
-                        hx-delete="/roadmap/plans/{{ .Id }}" hx-vals='{"years": "{{ $.Years }}"}' hx-target="#main"
-                        aria-label="Remove {{ .Title }}" title="Remove">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
-                {{ end }}
-            </div>
+                <i class="bi bi-chevron-right text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
             {{ end }}
         </div>
+        {{ else }}
+        <p class="small text-body-secondary mb-0">Nothing planned. Plan a trip, a goal or a repair to see it taken off your projections.</p>
         {{ end }}
-        <form class="row g-2 align-items-end" hx-post="/roadmap/plans" hx-target="#main">
-            <input type="hidden" name="years" value="{{ .Years }}">
-            <div class="col-12 col-md-4">
-                {{ template "field" (dict "ID" "plan-title" "Label" "Plan" "Name" "title" "Placeholder" "Japan, a new car…" "Size" "sm" "Required" true) }}
-            </div>
-            <div class="col-6 col-md-2">
-                {{ template "select" (dict "ID" "plan-kind" "Label" "Kind" "Name" "kind" "Size" "sm" "Options" .AllKinds "Selected" "trip") }}
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="b-field-label" for="plan-month">Month</label>
-                <input id="plan-month" name="month" type="month" class="form-control form-control-sm" required
-                       min="{{ .Month.Format "2006-01" }}" value="{{ .Month.Format "2006-01" }}">
-            </div>
-            <div class="col-8 col-md-3">
-                {{ template "moneyInput" (dict "ID" "plan-amount" "Label" "Cost" "Name" "amount" "Size" "sm" "Required" true) }}
-            </div>
-            <div class="col-4 col-md-1">
-                <button type="submit" class="btn btn-sm btn-primary w-100">Add</button>
-            </div>
-        </form>
     </div>
     {{ else }}
     <div class="b-card b-card-pad mb-3">

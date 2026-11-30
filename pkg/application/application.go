@@ -357,8 +357,6 @@ func NewApplication(store *database.Store, integrations *integrations.Integratio
 	// Budget
 	app.http.GET("/roadmap", app.Roadmap)
 	app.http.POST("/roadmap/settings", app.RoadmapSaveSettings)
-	app.http.POST("/roadmap/plans", app.RoadmapAddPlan)
-	app.http.DELETE("/roadmap/plans/:id", app.RoadmapDeletePlan)
 
 	app.http.GET("/budget", app.Budget)
 	app.http.GET("/budget/income", app.BudgetIncome)
