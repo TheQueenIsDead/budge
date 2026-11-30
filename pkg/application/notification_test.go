@@ -1,6 +1,7 @@
 package application
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -102,6 +103,104 @@ func TestRenderNotifications(t *testing.T) {
 		// Nothing to clear, so no control for it.
 		assert.NotContains(t, empty, "Clear all")
 	})
+}
+
+// repeated is a scheduled sync that has failed times times, an hour apart,
+// the last of them an hour ago.
+func repeated(times int) models.Notification {
+	first := time.Now().Add(-time.Duration(times) * time.Hour)
+	n := note(models.NotificationError, "Scheduled sync failed", time.Duration(times)*time.Hour, false)
+	n.Group = models.NotificationGroup(SourceAkahuSync, n.Title)
+	for i := 0; i < times; i++ {
+		again := n
+		again.CreatedAt = first.Add(time.Duration(i) * time.Hour)
+		again.Message = fmt.Sprintf("attempt %d timed out", i+1)
+		if i == 0 {
+			n.Count = 1
+			n.LastAt = again.CreatedAt
+			n.Occurrences = []models.NotificationOccurrence{{At: again.CreatedAt, Message: again.Message}}
+			n.Message = again.Message
+			continue
+		}
+		n.Recur(again)
+	}
+	return n
+}
+
+func TestRenderRepeatedFailures(t *testing.T) {
+	failing := repeated(7)
+	page := renderTemplate(t, "notifications", NotificationsProps{
+		Notifications: []models.Notification{failing},
+		Unread:        1,
+	})
+
+	t.Run("is one row saying how often and since when", func(t *testing.T) {
+		assert.Equal(t, 1, strings.Count(page, `class="b-acct-name"`))
+		assert.Contains(t, page, "7 times since "+failing.CreatedAt.Format("2 Jan"))
+		assert.Contains(t, page, "last 1 hour ago")
+	})
+
+	t.Run("says what the latest failure said", func(t *testing.T) {
+		assert.Contains(t, page, `<div class="b-note-message">attempt 7 timed out</div>`)
+	})
+
+	t.Run("folds each time away under it, newest first", func(t *testing.T) {
+		assert.Contains(t, page, `<details class="b-note-history">`)
+		assert.Contains(t, page, "Each of the 7 times")
+		assert.Less(t, strings.Index(page, "attempt 6 timed out"), strings.Index(page, "attempt 1 timed out"))
+	})
+
+	t.Run("still reads as a failure", func(t *testing.T) {
+		assert.Contains(t, page, "b-accent-brick")
+		assert.NotContains(t, page, "Recovered")
+	})
+
+	t.Run("says when it remembers only the latest", func(t *testing.T) {
+		page := renderTemplate(t, "notifications", NotificationsProps{Notifications: []models.Notification{repeated(25)}})
+		assert.Contains(t, page, "The last 20 of 25 times")
+	})
+
+	t.Run("a failure that happened once has nothing to fold", func(t *testing.T) {
+		page := renderTemplate(t, "notifications", NotificationsProps{Notifications: []models.Notification{repeated(1)}})
+		assert.NotContains(t, page, "b-note-history")
+		assert.NotContains(t, page, "times since")
+	})
+}
+
+func TestRenderRecoveredFailure(t *testing.T) {
+	recovered := repeated(3)
+	recovered.ResolvedAt = time.Now().Add(-10 * time.Minute)
+	recovered.ReadAt = time.Now()
+
+	page := renderTemplate(t, "notifications", NotificationsProps{Notifications: []models.Notification{recovered}})
+
+	t.Run("reads as good news", func(t *testing.T) {
+		assert.Contains(t, page, "b-accent-sage")
+		assert.Contains(t, page, "bi-check-circle")
+		assert.NotContains(t, page, "b-accent-brick", "not a red failure gone stale")
+	})
+
+	t.Run("says when it recovered", func(t *testing.T) {
+		assert.Contains(t, page, "b-delta-good")
+		assert.Contains(t, page, "Recovered 10 minutes ago")
+	})
+
+	t.Run("and still what it went through", func(t *testing.T) {
+		assert.Contains(t, page, "3 times since")
+	})
+}
+
+func TestAFailureStillGoingSitsAtTheTop(t *testing.T) {
+	app := newTestApp(t)
+	group := repeated(5) // began five hours ago, last failed an hour ago
+	require.NoError(t, app.store.CreateNotification(t.Context(), group))
+	require.NoError(t, app.store.CreateNotification(t.Context(), note(models.NotificationInfo, "House has been revalued", 2*time.Hour, false)))
+
+	notes, unread, err := app.sortedNotifications(t.Context())
+	require.NoError(t, err)
+	require.Len(t, notes, 2)
+	assert.Equal(t, "Scheduled sync failed", notes[0].Title, "it last happened after the revaluation")
+	assert.Equal(t, 2, unread, "five failures count once")
 }
 
 func TestRenderNotificationBadge(t *testing.T) {

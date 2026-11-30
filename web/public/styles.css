@@ -1201,6 +1201,33 @@ a.b-acct:focus-visible,
     overflow-wrap: anywhere;
 }
 
+/* Each time a repeated failure happened, folded away under it: the row says
+   how often, and this is only for when what it said each time matters. */
+.b-note-history {
+    margin-top: var(--b-space-1);
+    color: var(--b-muted);
+    font-size: var(--b-fs-xs);
+}
+
+.b-note-history summary {
+    cursor: pointer;
+}
+
+.b-note-history ul {
+    margin: var(--b-space-1) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.b-note-history li {
+    color: var(--b-ink-2);
+    overflow-wrap: anywhere;
+}
+
+.b-note-history-when {
+    color: var(--b-muted);
+}
+
 /* One job in the schedule, boxed so the two read as a pair of settings rather
    than one long column of controls. */
 .b-sched {

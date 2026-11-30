@@ -216,7 +216,12 @@
      Meta       further detail, with MetaIcon before it and MetaTitle as
                 its tooltip.
      New        true to mark the row as not seen yet.
-     Figure     the figure on the right, already formatted, in FigureTone.
+     Pill       a dict for a delta pill in the detail line, for a state the
+                row is in, such as a failure that has recovered.
+     History    a dict folding earlier entries away under the detail line:
+                Summary, the line that opens it, and Items, each with an At
+                and a Message, newest first.
+     Figure   the figure on the right, already formatted, in FigureTone.
      Delta      a dict for a delta pill under the figure, or FigureNote a
                 line of text under it.
      Remove     a dict to take the row out of its list with a cross: URL to
@@ -247,13 +252,24 @@
         {{- with .Message }}
         <div class="b-note-message">{{ . }}</div>
         {{- end }}
-        {{- if or .Badge .Mono .Meta .New }}
+        {{- if or .Badge .Mono .Meta .New .Pill }}
         <div class="b-acct-meta">
             {{- with .Badge }}<span class="badge-category">{{ . }}</span>{{ end }}
             {{- with .Mono }}<span class="font-monospace">{{ . }}</span>{{ end }}
             {{- with .Meta }}<span{{ with $.MetaTitle }} title="{{ . }}"{{ end }}>{{ with $.MetaIcon }}<i class="bi {{ . }}" aria-hidden="true"></i> {{ end }}{{ . }}</span>{{ end }}
+            {{- with .Pill }}{{ template "delta" . }}{{ end }}
             {{- if .New }}{{ template "delta" (dict "Note" "New") }}{{ end }}
         </div>
+        {{- end }}
+        {{- with .History }}
+        <details class="b-note-history">
+            <summary>{{ .Summary }}</summary>
+            <ul>
+                {{- range .Items }}
+                <li><span class="b-note-history-when" title="{{ .At.Format "2 Jan 2006, 3:04pm" }}">{{ fmtRelative .At }}</span> {{ .Message }}</li>
+                {{- end }}
+            </ul>
+        </details>
         {{- end }}
     </div>
     {{- if or .Figure .Delta }}

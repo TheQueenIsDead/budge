@@ -33,14 +33,39 @@
         <div class="b-card mb-3">
             <ul class="b-acct-list">
                 {{ range .Notifications }}
+                    <!-- A failure that kept happening is one row: when it began,
+                         how often, and when it last did, with each time folded
+                         away under it. -->
+                    {{- $meta := fmtRelative .CreatedAt }}
+                    {{- $metaTitle := .CreatedAt.Format "2 Jan 2006, 3:04pm" }}
+                    {{- if gt .Times 1 }}
+                        {{- $meta = printf "%d times since %s, last %s" .Times (.CreatedAt.Format "2 Jan") (fmtRelative .LastSeen) }}
+                        {{- $metaTitle = printf "First %s, last %s" $metaTitle (.LastSeen.Format "2 Jan 2006, 3:04pm") }}
+                    {{- end }}
+
+                    {{- $history := dict }}
+                    {{- $remembered := len .Occurrences }}
+                    {{- if gt $remembered 1 }}
+                        {{- $summary := printf "Each of the %d times" $remembered }}
+                        {{- if gt .Times $remembered }}{{ $summary = printf "The last %d of %d times" $remembered .Times }}{{ end }}
+                        {{- $history = dict "Summary" $summary "Items" .Recent }}
+                    {{- end }}
+
+                    <!-- Recovered reads as good news, not as a red failure
+                         left to go stale. -->
+                    {{- $pill := dict }}
+                    {{- if .Resolved }}
+                        {{- $pill = dict "Note" (printf "Recovered %s" (fmtRelative .ResolvedAt)) "Tone" "good" "Icon" "bi-check2"
+                            "Title" (.ResolvedAt.Format "2 Jan 2006, 3:04pm") }}
+                    {{- end }}
                     <li>
-                        {{ template "listRow" (dict "Accent" .Level.Accent "Class" (and .Unread "b-note-unread")
-                            "Chip" .Level.Icon "Title" .Title "Message" .Message "Badge" .Source
-                            "Meta" (fmtRelative .CreatedAt) "MetaTitle" (.CreatedAt.Format "2 Jan 2006, 3:04pm") "New" .Unread
+                        {{ template "listRow" (dict "Accent" .Accent "Class" (and .Unread "b-note-unread")
+                            "Chip" .Icon "Title" .Title "Message" .Message "Badge" .Source
+                            "Meta" $meta "MetaTitle" $metaTitle "Pill" $pill "New" .Unread "History" $history
                             "Remove" (dict "URL" (printf "/notifications/%s" .Id) "Title" "Dismiss"
                                 "Label" "Dismiss this notification" "Trigger" "notifications")) }}
                     </li>
-                {{ end }}
+                {{- end }}
             </ul>
         </div>
     {{ else }}
