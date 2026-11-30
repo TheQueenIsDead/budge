@@ -5,6 +5,8 @@ package e2e
 import (
 	"fmt"
 	"testing"
+
+	"github.com/chromedp/chromedp"
 )
 
 // TestInsightsCadenceRedrawsTheChart switches the dashboard's category panel
@@ -37,4 +39,21 @@ func TestInsightsCadenceRedrawsTheChart(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// TestOldInsightsLinksLandWhereTheyMoved follows a bookmark to the Insights
+// page as it was. A category lands on the dashboard with it open in the
+// panel, and the recurring payments on the transactions page.
+func TestOldInsightsLinksLandWhereTheyMoved(t *testing.T) {
+	p := open(t)
+
+	p.do(chromedp.Navigate(p.base + "/insights?group=fuel"))
+	p.settle()
+	p.eventually(p.at("/?group=fuel"))
+	p.eventually(p.contains("#insights-panel .b-pill-active", "Fuel"))
+
+	p.do(chromedp.Navigate(p.base + "/insights?view=recurring"))
+	p.settle()
+	p.eventually(p.at("/transactions?view=recurring"))
+	p.eventually(p.contains("#main .b-segment a.active", "Recurring"))
 }

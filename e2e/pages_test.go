@@ -20,7 +20,6 @@ func TestPagesLoadClean(t *testing.T) {
 	}{
 		{"dashboard", "/", 3},
 		{"recurring", "/transactions?view=recurring", 0},
-		{"insights, moved to the dashboard", "/insights?group=fuel", 3},
 		{"budget", "/budget", 1},
 		{"income", "/budget/income", 0},
 		{"roadmap", "/roadmap", 1},
