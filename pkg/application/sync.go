@@ -141,6 +141,10 @@ func (app *Application) runAkahuSync(ctx context.Context, full bool) error {
 		span.SetStatus(codes.Error, err.Error())
 	}
 	if err == nil {
+		// Whichever started it, a sync that lands shows Akahu is reachable
+		// again, so a scheduled failure it follows is fixed, not just quiet.
+		app.Recovered(ctx, SourceAkahuSync)
+
 		// New spending has landed, so this is when a category tips over,
 		// and when a recurring payment changes or turns up.
 		now := clock.Now()
@@ -209,7 +213,7 @@ func (app *Application) SyncAkahu(c *echo.Context) error {
 			if err := app.runAkahuSync(ctx, false); err != nil {
 				// Recorded as well as shown: the page that started this may be
 				// long closed by the time it fails.
-				app.Notify(ctx, models.NotificationError, SourceAkahuSync, "Sync failed", err.Error())
+				app.NotifyFailure(ctx, models.NotificationError, SourceAkahuSync, "Sync failed", err.Error())
 			}
 		})
 	}
@@ -226,7 +230,7 @@ func (app *Application) ResyncAkahu(c *echo.Context) error {
 	if app.akahuSync.begin() {
 		app.inBackground(ctx, func(ctx context.Context) {
 			if err := app.runAkahuSync(ctx, true); err != nil {
-				app.Notify(ctx, models.NotificationError, SourceAkahuSync, "Full resync failed", err.Error())
+				app.NotifyFailure(ctx, models.NotificationError, SourceAkahuSync, "Full resync failed", err.Error())
 			}
 		})
 	}

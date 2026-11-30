@@ -149,12 +149,12 @@ func (s *scheduler) runAkahu(ctx context.Context) {
 
 	settings, err := s.app.store.GetAkahuSettings(ctx)
 	if err != nil {
-		s.app.Notify(ctx, models.NotificationError, SourceAkahuSync,
+		s.app.NotifyFailure(ctx, models.NotificationError, SourceAkahuSync,
 			"Scheduled sync could not start", "Akahu settings could not be read.")
 		return
 	}
 	if err := settings.Validate(); err != nil {
-		s.app.Notify(ctx, models.NotificationError, SourceAkahuSync,
+		s.app.NotifyFailure(ctx, models.NotificationError, SourceAkahuSync,
 			"Scheduled sync skipped", "Akahu is not configured: "+err.Error())
 		return
 	}
@@ -165,9 +165,19 @@ func (s *scheduler) runAkahu(ctx context.Context) {
 		return
 	}
 	if err := s.app.runAkahuSync(ctx, false); err != nil {
-		s.app.Notify(ctx, models.NotificationError, SourceAkahuSync,
+		s.app.NotifyFailure(ctx, models.NotificationError, SourceAkahuSync,
 			"Scheduled sync failed", err.Error())
 	}
+}
+
+// The asset job's failures, named once: recovering from one has to name it
+// again, and a title that drifted between the two would never resolve.
+const assetsUnreadable = "Estimate refresh failed"
+
+func noEstimateFor(asset models.Asset) string { return "No estimate for " + asset.Name }
+
+func unrecordedEstimateFor(asset models.Asset) string {
+	return "Could not record an estimate for " + asset.Name
 }
 
 // runAssets refreshes every asset that has a valuation source, and reports the
@@ -179,10 +189,11 @@ func (s *scheduler) runAssets(ctx context.Context) {
 
 	assets, err := s.app.store.ReadAssets(ctx)
 	if err != nil {
-		s.app.Notify(ctx, models.NotificationError, SourceAssetEstimates,
-			"Estimate refresh failed", "Assets could not be read.")
+		s.app.NotifyFailure(ctx, models.NotificationError, SourceAssetEstimates,
+			assetsUnreadable, "Assets could not be read.")
 		return
 	}
+	s.app.Recovered(ctx, SourceAssetEstimates, assetsUnreadable)
 
 	client := property.New()
 	for _, asset := range assets {
@@ -207,8 +218,8 @@ func (s *scheduler) refreshAsset(ctx context.Context, client *property.Client, a
 
 	result := client.Estimate(ctx, asset.HomesPropertyID)
 	if len(result.Estimates) == 0 {
-		s.app.Notify(ctx, models.NotificationWarning, SourceAssetEstimates,
-			"No estimate for "+asset.Name,
+		s.app.NotifyFailure(ctx, models.NotificationWarning, SourceAssetEstimates,
+			noEstimateFor(asset),
 			"No source answered. Nothing was recorded.")
 		return
 	}
@@ -225,10 +236,11 @@ func (s *scheduler) refreshAsset(ctx context.Context, client *property.Client, a
 		Note:  joinSources(sources),
 	}
 	if err := s.app.store.AddAssetValuation(ctx, asset.Id, valuation); err != nil {
-		s.app.Notify(ctx, models.NotificationError, SourceAssetEstimates,
-			"Could not record an estimate for "+asset.Name, err.Error())
+		s.app.NotifyFailure(ctx, models.NotificationError, SourceAssetEstimates,
+			unrecordedEstimateFor(asset), err.Error())
 		return
 	}
+	s.app.Recovered(ctx, SourceAssetEstimates, noEstimateFor(asset), unrecordedEstimateFor(asset))
 
 	// The first estimate has nothing to have moved from, so it is recorded
 	// quietly rather than announced as a change.

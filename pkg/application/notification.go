@@ -47,6 +47,52 @@ func (app *Application) Notify(ctx context.Context, level models.NotificationLev
 	}
 }
 
+// NotifyFailure records a failure from a job that runs again, such as a
+// scheduled sync. Unlike Notify, the same failure again is folded into the one
+// already reported, so a sync failing every hour is one entry counting up
+// rather than a page of copies. Like Notify, a failure to record is only
+// logged.
+func (app *Application) NotifyFailure(ctx context.Context, level models.NotificationLevel, source, title, message string) {
+	notification := models.Notification{
+		Id:        newID(),
+		Level:     level,
+		Title:     title,
+		Message:   message,
+		Source:    source,
+		Group:     models.NotificationGroup(source, title),
+		CreatedAt: time.Now(),
+	}
+
+	if err := app.store.RaiseNotification(ctx, notification); err != nil {
+		slog.Error("could not record notification", "title", title, "error", err)
+	}
+}
+
+// Recovered marks what a job had reported failing as fixed, now that it has
+// run cleanly. With titles, only those failures are, for a job whose parts fail
+// on their own, such as one asset's estimate; without, everything the source
+// still has open is.
+//
+// The failure is marked rather than a second "recovered" notification raised
+// beside it: the owner reads one entry that says what went wrong and that it
+// came right, and a sync that wobbles does not double the noise it makes.
+func (app *Application) Recovered(ctx context.Context, source string, titles ...string) {
+	groups := make(map[string]bool, len(titles))
+	for _, title := range titles {
+		groups[models.NotificationGroup(source, title)] = true
+	}
+	fixed := func(n models.Notification) bool {
+		if len(groups) > 0 {
+			return groups[n.Group]
+		}
+		return n.Source == source
+	}
+
+	if err := app.store.ResolveNotifications(ctx, time.Now(), fixed); err != nil {
+		slog.Error("could not resolve notifications", "source", source, "error", err)
+	}
+}
+
 // sortedNotifications returns the log newest first, with the count still unread.
 func (app *Application) sortedNotifications(ctx context.Context) ([]models.Notification, int, error) {
 	notifications, err := app.store.ReadNotifications(ctx)
@@ -54,8 +100,10 @@ func (app *Application) sortedNotifications(ctx context.Context) ([]models.Notif
 		return nil, 0, err
 	}
 
+	// By when each last happened, so a failure that is still going, or has
+	// just come right, sits at the top however long ago it began.
 	sort.Slice(notifications, func(i, j int) bool {
-		return notifications[i].CreatedAt.After(notifications[j].CreatedAt)
+		return notifications[i].Latest().After(notifications[j].Latest())
 	})
 
 	unread := 0
