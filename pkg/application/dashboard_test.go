@@ -96,3 +96,41 @@ func TestDashboardWindsTheBalanceBackOverEverything(t *testing.T) {
 	assert.Contains(t, html, `title="Previously $11,510.00"`, "the interest and the transfer are wound back too")
 	assert.Contains(t, html, `title="Previously -$50.00"`, "while the spending cards count only what was spent")
 }
+
+func TestDashboardDrawsOnlyThePanelWhenThatIsAllThatChanges(t *testing.T) {
+	app := newTestApp(t)
+	req := httptest.NewRequest(http.MethodGet, "/?group=fuel", nil)
+	req.Header.Set("HX-Request", "true")
+	req.Header.Set("HX-Target", insightsPanel)
+	rec := httptest.NewRecorder()
+	require.NoError(t, app.Dashboard(app.http.NewContext(req, rec)))
+	page := rec.Body.String()
+
+	assert.Contains(t, page, `id="insights-panel"`)
+	assert.Regexp(t, `b-pill-active" href="/\?group=fuel`, page, "the category asked for")
+	assert.NotContains(t, page, "Total Balance", "the rest of the page is not redrawn")
+}
+
+func TestDashboardOpensTheCategoryAskedFor(t *testing.T) {
+	app := newTestApp(t)
+	rec := httptest.NewRecorder()
+	require.NoError(t, app.Dashboard(app.http.NewContext(httptest.NewRequest(http.MethodGet, "/?group=fuel", nil), rec)))
+	page := rec.Body.String()
+
+	assert.Contains(t, page, "Total Balance")
+	assert.Regexp(t, `b-pill-active" href="/\?group=fuel`, page)
+}
+
+func TestInsightsMovedToTheHomePage(t *testing.T) {
+	app := newTestApp(t)
+	for path, want := range map[string]string{
+		"/insights":                "/",
+		"/insights?group=fuel":     "/?group=fuel",
+		"/insights?view=recurring": "/?view=recurring",
+	} {
+		rec := httptest.NewRecorder()
+		require.NoError(t, app.Insights(app.http.NewContext(httptest.NewRequest(http.MethodGet, path, nil), rec)))
+		assert.Equal(t, http.StatusMovedPermanently, rec.Code, path)
+		assert.Equal(t, want, rec.Header().Get("Location"), path)
+	}
+}

@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"cmp"
 	"fmt"
 	"maps"
@@ -33,9 +34,13 @@ type DashboardData struct {
 	RecentSince time.Time
 
 	// SpendHighlights answer the questions asked most often - what the weekly
-	// shop cost, what petrol cost, what the power bill was - without needing
-	// the insights page.
+	// shop cost, what petrol cost, what the power bill was - before any
+	// category is opened below them.
 	SpendHighlights []SpendSummary
+
+	// Insights is the category opened on the page, or the recurring
+	// payments, in a panel of its own that changes without the rest.
+	Insights InsightsData
 }
 
 // MerchantLink opens a merchant's transactions over the last 30 days, the
@@ -416,9 +421,28 @@ func dashboardMonthsStart(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, -5, 0)
 }
 
+// Dashboard renders the home page: the headline figures, the category or
+// recurring payments opened in its panel, and the charts and lists after.
+// Choosing a category asks for the panel alone, which is all that is drawn.
 func (app *Application) Dashboard(c *echo.Context) error {
-	ctx := c.Request().Context()
+	insights, err := app.insightsData(c)
+	if err != nil {
+		return err
+	}
+	if c.Request().Header.Get("HX-Target") == insightsPanel {
+		return c.Render(http.StatusOK, "insights.panel", insights)
+	}
+	data, err := app.dashboardData(c.Request().Context())
+	if err != nil {
+		app.Toast(c, "Error", "Could not load dashboard data.")
+		return c.NoContent(http.StatusInternalServerError)
+	}
+	data.Insights = insights
+	return c.Render(http.StatusOK, "dashboard", data)
+}
 
+// dashboardData gathers the home page's figures, charts and lists.
+func (app *Application) dashboardData(ctx context.Context) (DashboardData, error) {
 	now := clock.Now()
 
 	// The spend highlights compare a year of months, so the dashboard reads
@@ -426,8 +450,7 @@ func (app *Application) Dashboard(c *echo.Context) error {
 	accounts, accountErr := app.store.ReadAccounts(ctx)
 	transactions, transactionErr := app.store.ReadTransactionsByDate(ctx, now.AddDate(0, -insightsHistory, 0), now)
 	if err := cmp.Or(accountErr, transactionErr); err != nil {
-		app.Toast(c, "Error", "Could not load dashboard data.")
-		return c.NoContent(http.StatusInternalServerError)
+		return DashboardData{}, err
 	}
 	// The balance is wound back over everything that moved it, before what
 	// is not spending is dropped for the rest of the page.
@@ -454,7 +477,7 @@ func (app *Application) Dashboard(c *echo.Context) error {
 	// Build cards based on differences between the last 30 days, and the 30 days prior to that
 	balance, spend, income, savings := BuildCards(accounts, moved, pastTransactions, recentTransactions)
 
-	return c.Render(http.StatusOK, "dashboard", DashboardData{
+	return DashboardData{
 		BalanceCard:     balance,
 		SpendCard:       spend,
 		IncomeCard:      income,
@@ -467,7 +490,7 @@ func (app *Application) Dashboard(c *echo.Context) error {
 		HighestOutgoingTransactions: BuildHighestOutgoingTransactions(recentTransactions, 6),
 		SpendHighlights:             BuildSpendSummaries(nonTransfer, []string{"groceries", "fuel", "power"}, now),
 		RecentSince:                 recentSince(now),
-	})
+	}, nil
 }
 func (app *Application) _4XX(c *echo.Context) error {
 	return c.Render(http.StatusOK, "4XX", nil)

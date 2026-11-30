@@ -1,25 +1,17 @@
-{{ define "insights" }}
-
-    <!-- Every link here swaps only #insights-panel. The header and the utilities
-         card do not depend on the selected category, so replacing them reflows
-         the whole page and moves the viewport out from under whatever was just
-         tapped. show:none stops HTMX scrolling after the swap on top of that. -->
-    <div hx-boost="true"
-         hx-target="#insights-panel"
-         hx-select="#insights-panel"
-         hx-swap="outerHTML show:none">
-
-        {{ template "pageHead" (dict "Title" "Insights" "Sub" "What the regular things cost, and whether that is moving.") }}
+{{/* The home page's panel: one category's spending, or the recurring
+     payments. The page wraps it so every link inside swaps it alone; see
+     the dashboard. */}}
+{{ define "insights.panel" }}
 
         <div id="insights-panel">
 
             <!-- Category selector, and the recurring payments after them. -->
             <div class="b-pills">
                 {{ range .Groups }}
-                    {{ template "pill" (dict "Href" (printf "/insights?group=%s&cadence=%s" .Key .Cadence)
+                    {{ template "pill" (dict "Href" (printf "/?group=%s&cadence=%s" .Key .Cadence)
                         "Label" .Label "Icon" .Icon "Accent" .Accent "Active" (eq .Key $.Selected.Key)) }}
                 {{ end }}
-                {{ template "pill" (dict "Href" "/insights?view=recurring" "Label" "Recurring" "Icon" "bi-arrow-repeat"
+                {{ template "pill" (dict "Href" "/?view=recurring" "Label" "Recurring" "Icon" "bi-arrow-repeat"
                     "Active" (eq .View "recurring")) }}
             </div>
 
@@ -34,8 +26,8 @@
                     {{ template "cardTitle" (dict "Title" .Selected.Label "Sub" .Selected.Blurb "Chip" .Selected.Icon) }}
 
                     {{ template "segment" (dict "Items" (list
-                        (dict "Href" (printf "/insights?group=%s&cadence=weekly" .Selected.Key) "Label" "Weekly" "Active" (eq .Cadence "weekly"))
-                        (dict "Href" (printf "/insights?group=%s&cadence=monthly" .Selected.Key) "Label" "Monthly" "Active" (eq .Cadence "monthly")))) }}
+                        (dict "Href" (printf "/?group=%s&cadence=weekly" .Selected.Key) "Label" "Weekly" "Active" (eq .Cadence "weekly"))
+                        (dict "Href" (printf "/?group=%s&cadence=monthly" .Selected.Key) "Label" "Monthly" "Active" (eq .Cadence "monthly")))) }}
                 </div>
 
                 <!-- The three numbers worth knowing: now, last, and typical. -->
@@ -211,7 +203,6 @@
             </script>
             {{ end }}
         </div>
-    </div>
 
 {{ end }}
 

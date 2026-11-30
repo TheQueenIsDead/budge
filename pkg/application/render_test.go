@@ -324,10 +324,11 @@ func TestRenderDashboardHighlights(t *testing.T) {
 		}
 	})
 
-	t.Run("each tile links through to its own insights view", func(t *testing.T) {
+	t.Run("each tile opens its category in the panel below", func(t *testing.T) {
 		for _, key := range []string{"groceries", "fuel", "power"} {
-			assert.Contains(t, page, "/insights?group="+key)
+			assert.Contains(t, page, `href="/?group=`+key+`"`)
 		}
+		assert.Contains(t, page, "show:#insights-panel:top", "and scrolls to it")
 	})
 
 	t.Run("carries each category accent through to the markup", func(t *testing.T) {
@@ -355,7 +356,7 @@ func TestRenderInsights(t *testing.T) {
 		WindowEnd:   end,
 		Links:       summary.Links(),
 	}
-	page := renderTemplate(t, "insights", data)
+	page := renderTemplate(t, "dashboard", DashboardData{Insights: data})
 
 	t.Run("this week and last open the transactions behind them", func(t *testing.T) {
 		last := summary.Buckets[len(summary.Buckets)-1]
@@ -376,7 +377,7 @@ func TestRenderInsights(t *testing.T) {
 
 	t.Run("offers every tracked category at its own cadence", func(t *testing.T) {
 		for _, group := range SpendGroups() {
-			assert.Contains(t, page, "/insights?group="+group.Key)
+			assert.Contains(t, page, "/?group="+group.Key)
 		}
 	})
 
@@ -384,7 +385,7 @@ func TestRenderInsights(t *testing.T) {
 		assert.Contains(t, page, "b-pill-active")
 	})
 
-	t.Run("swaps only the panel, leaving the header in place", func(t *testing.T) {
+	t.Run("swaps only the panel, leaving the rest of the page in place", func(t *testing.T) {
 		// Replacing the whole page reflows everything above the tapped control
 		// and moves the viewport out from under it.
 		assert.Contains(t, page, `id="insights-panel"`)

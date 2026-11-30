@@ -39,10 +39,11 @@ func recurringApp(t *testing.T) *Application {
 // recurringPage requests the recurring view, as a swap from the pills does.
 func recurringPage(t *testing.T, app *Application) string {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/insights?view=recurring", nil)
+	req := httptest.NewRequest(http.MethodGet, "/?view=recurring", nil)
 	req.Header.Set("HX-Request", "true")
+	req.Header.Set("HX-Target", insightsPanel)
 	rec := httptest.NewRecorder()
-	require.NoError(t, app.Insights(app.http.NewContext(req, rec)))
+	require.NoError(t, app.Dashboard(app.http.NewContext(req, rec)))
 	require.Equal(t, http.StatusOK, rec.Code)
 	return rec.Body.String()
 }
@@ -52,8 +53,8 @@ func TestRenderRecurring(t *testing.T) {
 	page := recurringPage(t, app)
 
 	t.Run("the pill is on, and the panel is swapped as the others are", func(t *testing.T) {
-		assert.Contains(t, page, `href="/insights?view=recurring"`)
-		assert.Regexp(t, `b-pill-active" href="/insights\?view=recurring"`, page)
+		assert.Contains(t, page, `href="/?view=recurring"`)
+		assert.Regexp(t, `b-pill-active" href="/\?view=recurring"`, page)
 		assert.Contains(t, page, `id="insights-panel"`)
 		assert.NotContains(t, page, "insightsChart", "no category chart")
 	})

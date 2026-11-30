@@ -1,6 +1,6 @@
 {{define "dashboard"}}
 
-    {{ template "pageHead" (dict "Title" "Dashboard" "Sub" "Where your money went, and how that compares.") }}
+    {{ template "pageHead" (dict "Title" "Dashboard" "Sub" "Where your money went, what the regular things cost, and how that compares.") }}
 
     <!-- Spend highlights. The questions asked most often, answered before any
          tapping: what the shop cost, what petrol cost, what power cost. -->
@@ -8,9 +8,11 @@
         <div class="row g-2 g-md-3 mb-3">
             {{ range .SpendHighlights }}
                 <div class="col-4">
+                    {{/* Opens the category in the panel below, and scrolls to it. */}}
                     <a class="b-highlight b-accent-{{ .Group.Accent }}"
-                       href="/insights?group={{ .Group.Key }}"
-                       hx-boost="true" hx-target="#main">
+                       href="/?group={{ .Group.Key }}"
+                       hx-boost="true" hx-target="#insights-panel" hx-select="#insights-panel"
+                       hx-swap="outerHTML show:#insights-panel:top">
 
                         <div class="b-highlight-head">
                             <span class="b-chip b-chip-sm"><i class="bi {{ .Group.Icon }}"></i></span>
@@ -70,6 +72,17 @@
                 "Value" (fmtCurrency .SavingsCard.Total) "Tone" (and (lt .SavingsCard.Total 0.0) "text-danger")
                 "Delta" (dict "Value" .SavingsCard.Delta "UpIsGood" true "Title" (printf "Previously %s" (fmtCurrency .SavingsCard.PreviousTotal)))) }}
         </div>
+    </div>
+
+    <!-- Every link in the panel swaps it alone. The rest of the page does not
+         depend on the category chosen, so replacing it reflows the whole page
+         and moves the viewport out from under whatever was just tapped.
+         show:none stops htmx scrolling after the swap on top of that. -->
+    <div hx-boost="true"
+         hx-target="#insights-panel"
+         hx-select="#insights-panel"
+         hx-swap="outerHTML show:none">
+        {{ template "insights.panel" .Insights }}
     </div>
 
     <!-- Charts -->

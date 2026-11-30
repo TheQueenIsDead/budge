@@ -413,7 +413,7 @@
                 <span class="b-chip b-chip-sm"><i class="bi {{.Icon}}"></i></span>
                 <span class="b-target-label fw-semibold">{{.Label}}</span>
                 {{if not .General}}
-                <a class="b-target-goto" href="/insights?group={{.Key}}" hx-boost="true" hx-target="#main"
+                <a class="b-target-goto" href="/?group={{.Key}}" hx-boost="true" hx-target="#main"
                    title="{{.Label}} over time" aria-label="See {{.Label}} over time">
                     <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
                 </a>

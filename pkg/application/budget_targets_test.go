@@ -515,7 +515,7 @@ func TestSplitCategory(t *testing.T) {
 
 func TestEveryRowLeadsToItsTrend(t *testing.T) {
 	html := renderTemplate(t, "budget.setup.row", targetRow("groceries", 150, "weekly", 120))
-	assert.Contains(t, html, `href="/insights?group=groceries"`)
+	assert.Contains(t, html, `href="/?group=groceries"`)
 
 	group, ok := SpendGroupFor("rates")
 	require.True(t, ok, "insights shows any category, not only the tracked ones")

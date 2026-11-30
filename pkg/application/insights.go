@@ -11,8 +11,9 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-// InsightsData drives the per-category deep dive. The page shows one group at a
-// time so a phone screen carries a full chart rather than five cramped ones.
+// InsightsData drives the per-category deep dive in the home page's panel. It
+// shows one group at a time so a phone screen carries a full chart rather
+// than five cramped ones.
 type InsightsData struct {
 	Groups   []SpendGroup
 	Selected SpendGroup
@@ -38,6 +39,10 @@ type InsightsData struct {
 // after the categories.
 const InsightsRecurring = "recurring"
 
+// insightsPanel is the id of the home page's panel, which htmx names as the
+// target of anything that changes it alone.
+const insightsPanel = "insights-panel"
+
 // CurrentLink opens the transactions behind the period in progress.
 func (d InsightsData) CurrentLink() string { return d.link(1) }
 
@@ -62,9 +67,20 @@ func (d InsightsData) link(n int) string {
 // a year, plus a month of slack so the oldest bucket is not clipped.
 const insightsHistory = 14
 
+// Insights was a page of its own before it joined the home page. Its links,
+// a category or the recurring payments, still land on the same view there.
 func (app *Application) Insights(c *echo.Context) error {
+	target := "/"
+	if query := c.Request().URL.RawQuery; query != "" {
+		target += "?" + query
+	}
+	return c.Redirect(http.StatusMovedPermanently, target)
+}
+
+// insightsData reads the category asked for, or the recurring payments.
+func (app *Application) insightsData(c *echo.Context) (InsightsData, error) {
 	if c.QueryParam("view") == InsightsRecurring {
-		return app.renderRecurring(c)
+		return app.recurringData(c)
 	}
 	ctx := c.Request().Context()
 
@@ -74,12 +90,12 @@ func (app *Application) Insights(c *echo.Context) error {
 	transactions = spendingOnly(transactions)
 	if err != nil {
 		app.Toast(c, "Error", "Could not load spending insights.")
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		return InsightsData{}, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 
 	groups := SpendGroups()
 	if len(groups) == 0 {
-		return echo.NewHTTPError(http.StatusNotFound, "Every tracked category has been deleted.")
+		return InsightsData{}, echo.NewHTTPError(http.StatusNotFound, "Every tracked category has been deleted.")
 	}
 
 	// An unknown or missing group falls back to the first tracked one rather
@@ -102,7 +118,7 @@ func (app *Application) Insights(c *echo.Context) error {
 	summary := BuildSpendSummary(transactions, selected, cadence, now)
 	start, end := summary.Window()
 
-	return c.Render(http.StatusOK, "insights", InsightsData{
+	return InsightsData{
 		Groups:      groups,
 		Selected:    selected,
 		Cadence:     cadence,
@@ -111,21 +127,31 @@ func (app *Application) Insights(c *echo.Context) error {
 		WindowStart: start,
 		WindowEnd:   end,
 		Links:       summary.Links(),
-	})
+	}, nil
 }
 
-// renderRecurring draws the Insights page on its recurring payments.
-func (app *Application) renderRecurring(c *echo.Context) error {
+// recurringData reads the recurring payments for the panel.
+func (app *Application) recurringData(c *echo.Context) (InsightsData, error) {
 	found, marks, err := app.readRecurring(c.Request().Context(), clock.Now())
 	if err != nil {
 		app.Toast(c, "Error", "Could not load the recurring payments.")
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		return InsightsData{}, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
-	return c.Render(http.StatusOK, "insights", InsightsData{
+	return InsightsData{
 		Groups:    SpendGroups(),
 		View:      InsightsRecurring,
 		Recurring: BuildRecurringView(found, marks.Marks),
-	})
+	}, nil
+}
+
+// renderRecurring answers a change to a recurring payment with the panel,
+// as it now stands.
+func (app *Application) renderRecurring(c *echo.Context) error {
+	data, err := app.recurringData(c)
+	if err != nil {
+		return err
+	}
+	return c.Render(http.StatusOK, "insights.panel", data)
 }
 
 // InsightsRecurringMark records what the owner says of a recurring payment:
