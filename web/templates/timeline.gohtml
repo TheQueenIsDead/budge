@@ -53,7 +53,8 @@
                  page, to change it or tick what it turned out to be. -->
             <div class="b-tx-day">
                 <span>Plans</span>
-                <a class="b-pill" href="/memories/plan?return={{ .Return }}"
+                {{/* A plain link, so it wears the header's own small capitals. */}}
+                <a href="/memories/plan?return={{ .Return }}"
                    hx-boost="true" hx-params="none" hx-swap="innerHTML show:window:top">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>Plan something
                 </a>

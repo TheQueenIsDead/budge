@@ -65,7 +65,7 @@
         {{ if or .Roadmap.HasTrend .Roadmap.HasPlan }}
         <p class="b-card-sub mt-2 mb-0">
             {{ if .Roadmap.HasTrend }}At your recent pace{{ if .Roadmap.HasOneOffs }}, without memories{{ end }}, {{ fmtCurrency .Roadmap.TrendEnd }} by {{ .Ahead.Format "Jan 2006" }}.{{ end }}
-            {{ if .Roadmap.HasPlan }}On plan, {{ fmtCurrency .Roadmap.PlanEnd }}.{{ end }}
+            {{ if .Roadmap.HasPlan }}On plan, {{ fmtCurrency .Roadmap.PlanEnd }}{{ if not .Roadmap.HasTrend }} by {{ .Ahead.Format "Jan 2006" }}{{ end }}.{{ end }}
         </p>
         {{ end }}
     </div>
