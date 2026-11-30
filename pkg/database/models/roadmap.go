@@ -7,6 +7,9 @@ import "github.com/TheQueenIsDead/budge/pkg/database/buckets"
 // theirs to say: savings put aside for retirement may be left out on purpose.
 type RoadmapSettings struct {
 	Accounts []string `json:"accounts"`
+	// OneOffs are the memories, by ID, whose spending is left out of the
+	// pace, as not expected again: a year of house repairs, a motorbike.
+	OneOffs []string `json:"one_offs"`
 }
 
 func (rs RoadmapSettings) Key() []byte    { return []byte("roadmap") }

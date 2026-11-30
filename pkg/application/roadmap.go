@@ -225,6 +225,17 @@ type RoadmapAccount struct {
 	Chosen bool
 }
 
+// RoadmapMemory is a memory on the roadmap's list, ticked when its spending
+// is left out of the pace as a one-off. Total is what it came to.
+type RoadmapMemory struct {
+	models.Memory
+	Chosen bool
+	Total  float64
+}
+
+// MemoryKind is the kind of memory it is, for its icon and colour.
+func (m RoadmapMemory) MemoryKind() models.MemoryKind { return models.MemoryKindByKey(m.Kind) }
+
 // Counted is what the account counts for, and Drawable whether that is what
 // can be drawn on a loan rather than its balance.
 func (a RoadmapAccount) Counted() float64 { return RoadmapBalance(a.Account) }
@@ -236,6 +247,7 @@ func (a RoadmapAccount) Drawable() bool   { return a.Counted() != a.Balance.Curr
 type RoadmapData struct {
 	Roadmap    Roadmap
 	Accounts   []RoadmapAccount
+	Memories   []RoadmapMemory
 	Chosen     int
 	Years      int
 	YearsShown []int
@@ -267,8 +279,8 @@ func (app *Application) Roadmap(c *echo.Context) error {
 	return app.renderRoadmap(c)
 }
 
-// RoadmapSaveSettings saves which accounts count, then renders the roadmap
-// with them.
+// RoadmapSaveSettings saves which accounts count and which memories are
+// one-offs, then renders the roadmap with them.
 func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 	ctx := c.Request().Context()
 	form, err := c.FormValues()
@@ -280,6 +292,7 @@ func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
 		return err
 	}
 	settings.Accounts = uniqueValues(form["accounts"])
+	settings.OneOffs = uniqueValues(form["one_offs"])
 	if err := app.store.SaveRoadmapSettings(ctx, settings); err != nil {
 		return err
 	}
@@ -311,19 +324,42 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 		}
 	}
 	data.Chosen = len(chosen)
-	if data.Chosen == 0 {
-		return c.Render(http.StatusOK, "roadmap", data)
-	}
 
 	transactions, err := app.store.ReadTransactions(ctx)
 	if err != nil {
 		return err
 	}
+	memories, err := app.store.ReadMemories(ctx)
+	if err != nil {
+		return err
+	}
+	amounts := make(map[string]float64, len(transactions))
+	for _, t := range transactions {
+		amounts[t.Id] = t.Amount
+	}
+	// Newest first, as the one-offs worth leaving out are the recent ones.
+	slices.SortFunc(memories, func(a, b models.Memory) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	oneOffs := make(map[string]bool)
+	for _, memory := range memories {
+		item := RoadmapMemory{Memory: memory, Chosen: slices.Contains(settings.OneOffs, memory.Id)}
+		for _, id := range memory.TransactionIDs {
+			item.Total += amounts[id]
+			if item.Chosen {
+				oneOffs[id] = true
+			}
+		}
+		item.Total = roundCents(item.Total)
+		data.Memories = append(data.Memories, item)
+	}
+
+	if data.Chosen == 0 {
+		return c.Render(http.StatusOK, "roadmap", data)
+	}
 	plan, err := app.roadmapPlan(ctx)
 	if err != nil {
 		return err
 	}
-	data.Roadmap = BuildRoadmap(chosen, transactions, nil, plan, data.Years*12, clock.Now())
+	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, plan, data.Years*12, clock.Now())
 	data.chart()
 	return c.Render(http.StatusOK, "roadmap", data)
 }

@@ -1,6 +1,7 @@
 package application
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -66,4 +67,35 @@ func TestRoadmapLooksAheadOnlyAsFarAsOffered(t *testing.T) {
 
 	assert.Contains(t, getRoadmap(t, app, "?years=10"), "on to "+ahead)
 	assert.NotContains(t, getRoadmap(t, app, "?years=7"), "on to "+ahead, "an unoffered span falls back to the default")
+}
+
+func TestRoadmapSavingOneOffsLeavesThemOutOfThePace(t *testing.T) {
+	app := newTestApp(t)
+	now := clock.Now()
+	main := account("main", "Main", "Bank", "CHECKING", 1000)
+	main.Refreshed.Balance = now
+	require.NoError(t, app.store.CreateAccount(t.Context(), main))
+	for i := 1; i <= 5; i++ {
+		tx := transaction("main", 100)
+		tx.Id = fmt.Sprintf("pay_%d", i)
+		tx.Date = now.AddDate(0, -i, 0)
+		require.NoError(t, app.store.CreateTransaction(t.Context(), tx))
+	}
+	roof := transaction("main", -2000)
+	roof.Id = "roof"
+	roof.Date = now.AddDate(0, -2, 0)
+	require.NoError(t, app.store.CreateTransaction(t.Context(), roof))
+	require.NoError(t, app.store.SaveMemory(t.Context(), models.Memory{Id: "repairs", Title: "Roof repairs", Kind: "home", TransactionIDs: []string{"roof"}}))
+
+	c, rec := postForm(t, app, url.Values{"accounts": {"main"}, "one_offs": {"repairs"}})
+	require.NoError(t, app.RoadmapSaveSettings(c))
+
+	settings, err := app.store.GetRoadmapSettings(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"repairs"}, settings.OneOffs)
+
+	page := rec.Body.String()
+	assert.Contains(t, page, "Roof repairs")
+	assert.Contains(t, page, "leaving out $2,000.00 of one-offs")
+	assert.Contains(t, page, "Pace without one-offs")
 }
