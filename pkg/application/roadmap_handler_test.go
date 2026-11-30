@@ -6,10 +6,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/TheQueenIsDead/budge/pkg/clock"
 	"github.com/TheQueenIsDead/budge/pkg/database/models"
 	"github.com/TheQueenIsDead/budge/pkg/test"
+	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -149,4 +151,73 @@ func TestBudgetOutlookSetsThePlanAgainstThePaceWithoutMemories(t *testing.T) {
 	assert.Contains(t, page, "$50.00/wk", "the savings goal is the plan")
 	assert.Contains(t, page, "leaving out $2,000.00 of memories")
 	assert.Contains(t, page, `href="/roadmap"`)
+}
+
+// planMonth is the month n months from the one in progress, as a plan's
+// month field gives it.
+func planMonth(n int) string {
+	now := clock.Now().UTC()
+	return time.Date(now.Year(), now.Month()+time.Month(n), 1, 0, 0, 0, 0, time.UTC).Format("2006-01")
+}
+
+func TestRoadmapAddingAPlanTakesItOffTheProjections(t *testing.T) {
+	app := roadmapWithRepairs(t)
+	require.NoError(t, app.store.SaveBudgetSalary(t.Context(), models.BudgetSalary{SavingsGoal: 50, SavingsGoalFrequency: "weekly"}))
+
+	c, rec := postForm(t, app, url.Values{"title": {"Japan"}, "kind": {"trip"}, "month": {planMonth(3)}, "amount": {"8000"}})
+	require.NoError(t, app.RoadmapAddPlan(c))
+	page := rec.Body.String()
+
+	memories, err := app.store.ReadMemories(t.Context())
+	require.NoError(t, err)
+	var japan models.Memory
+	for _, m := range memories {
+		if m.Title == "Japan" {
+			japan = m
+		}
+	}
+	require.True(t, japan.Planned())
+	assert.Equal(t, planMonth(3), japan.PlannedFor.Format("2006-01"))
+	assert.Equal(t, 8000.0, japan.PlannedAmount)
+	assert.Empty(t, japan.TransactionIDs)
+
+	assert.Contains(t, page, "Japan (Trip) planned, -$8,000.00", "marked ahead on the chart")
+	assert.NotContains(t, page, `id="roadmap-kind-trip"`, "a plan with nothing linked is no memory to leave out yet")
+}
+
+func TestRoadmapRefusesAPlanThatCannotBeCharted(t *testing.T) {
+	for name, form := range map[string]url.Values{
+		"no name":      {"month": {planMonth(1)}, "amount": {"100"}},
+		"past month":   {"title": {"Rego"}, "month": {planMonth(-1)}, "amount": {"100"}},
+		"no cost":      {"title": {"Rego"}, "month": {planMonth(1)}},
+		"nothing cost": {"title": {"Rego"}, "month": {planMonth(1)}, "amount": {"0"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := newTestApp(t)
+			c, _ := postForm(t, app, form)
+			var httpErr *echo.HTTPError
+			require.ErrorAs(t, app.RoadmapAddPlan(c), &httpErr)
+			assert.Equal(t, http.StatusBadRequest, httpErr.Code)
+		})
+	}
+}
+
+func TestRoadmapRemovesAPlanButNotAMemoryWithPurchases(t *testing.T) {
+	app := roadmapWithRepairs(t)
+	require.NoError(t, app.store.SaveMemory(t.Context(), models.Memory{Id: "japan", Title: "Japan", Kind: "trip",
+		PlannedFor: time.Now().AddDate(0, 3, 0), PlannedAmount: 8000}))
+	remove := func(id string) error {
+		rec := httptest.NewRecorder()
+		c := app.http.NewContext(httptest.NewRequest(http.MethodDelete, "/roadmap/plans/"+id, nil), rec)
+		c.SetPathValues(echo.PathValues{{Name: "id", Value: id}})
+		return app.RoadmapDeletePlan(c)
+	}
+
+	require.NoError(t, remove("japan"))
+	_, err := app.store.GetMemory(t.Context(), "japan")
+	assert.Error(t, err, "the plan is gone")
+
+	assert.Error(t, remove("repairs"), "a memory with purchases is deleted from its own page")
+	_, err = app.store.GetMemory(t.Context(), "repairs")
+	assert.NoError(t, err)
 }

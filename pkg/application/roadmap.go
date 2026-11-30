@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/TheQueenIsDead/budge/pkg/clock"
@@ -173,6 +174,11 @@ func BuildRoadmap(accounts []models.Account, transactions []models.Transaction, 
 	return roadmap
 }
 
+// monthsBetween is how many months on to is from from, both firsts of months.
+func monthsBetween(from, to time.Time) int {
+	return (to.Year()-from.Year())*12 + int(to.Month()) - int(from.Month())
+}
+
 // spentBy is what the upcoming memories will have cost by the end of month.
 func spentBy(upcoming []RoadmapUpcoming, month time.Time) float64 {
 	spent := 0.0
@@ -296,10 +302,16 @@ func (a RoadmapAccount) Drawable() bool   { return a.Counted() != a.Balance.Curr
 // run over Labels together, each null where it has nothing to show, so the
 // history and both projections meet at the month in progress.
 type RoadmapData struct {
-	Roadmap    Roadmap
-	Accounts   []RoadmapAccount
-	Memories   []RoadmapMemory
-	Kinds      []RoadmapKind
+	Roadmap  Roadmap
+	Accounts []RoadmapAccount
+	Memories []RoadmapMemory
+	Kinds    []RoadmapKind
+	// Plans are the planned memories, soonest first, and AllKinds what a
+	// new one can be.
+	Plans    []RoadmapMemory
+	AllKinds []models.MemoryKind
+	// Month is the month in progress, the soonest a plan can be for.
+	Month      time.Time
 	Chosen     int
 	Years      int
 	YearsShown []int
@@ -315,7 +327,17 @@ type RoadmapData struct {
 	Markers       []*float64
 	MarkerNotes   [][]string
 	MarkerAccents []string
+
+	// Planned pin what is upcoming to the months it is planned for, along
+	// the plan, or the pace where there is no plan, as Markers do the
+	// memories along the history.
+	Planned        []*float64
+	PlannedNotes   [][]string
+	PlannedAccents []string
 }
+
+// Passed reports whether a plan's month has gone by.
+func (d RoadmapData) Passed(memory RoadmapMemory) bool { return memory.PlannedFor.Before(d.Month) }
 
 // RoadmapMarker is a memory pinned to the month on the chart where most of
 // its money moved.
@@ -439,7 +461,13 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 // roadmapData works the roadmap out from what is stored, looking years
 // ahead. With no accounts chosen it carries only the lists to choose from.
 func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData, error) {
-	data := RoadmapData{Years: years, YearsShown: slices.Sorted(slices.Values(roadmapYears))}
+	now := clock.Now().UTC()
+	data := RoadmapData{
+		Years:      years,
+		YearsShown: slices.Sorted(slices.Values(roadmapYears)),
+		AllKinds:   models.MemoryKinds,
+		Month:      time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC),
+	}
 	settings, err := app.store.GetRoadmapSettings(ctx)
 	if err != nil {
 		return data, err
@@ -473,10 +501,13 @@ func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData
 	}
 	oneOffs := make(map[string]bool)
 	counts := make(map[string]int)
+	var upcoming []RoadmapUpcoming
 	for _, memory := range memories {
 		kind := models.MemoryKindByKey(memory.Kind)
 		item := RoadmapMemory{Memory: memory, LeftOut: !slices.Contains(settings.KeptKinds, kind.Key)}
-		counts[kind.Key]++
+		if len(memory.TransactionIDs) > 0 {
+			counts[kind.Key]++
+		}
 		for _, id := range memory.TransactionIDs {
 			item.Total += amounts[id]
 			if item.LeftOut {
@@ -485,7 +516,14 @@ func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData
 		}
 		item.Total = roundCents(item.Total)
 		data.Memories = append(data.Memories, item)
+		if memory.Planned() {
+			data.Plans = append(data.Plans, item)
+			// What is already spent on it, such as a deposit, has happened;
+			// only the rest is still to come.
+			upcoming = append(upcoming, RoadmapUpcoming{Memory: memory, Month: memory.PlannedFor, Amount: roundCents(memory.PlannedAmount + item.Total)})
+		}
 	}
+	slices.SortFunc(data.Plans, func(a, b RoadmapMemory) int { return a.PlannedFor.Compare(b.PlannedFor) })
 	for _, kind := range models.MemoryKinds {
 		if counts[kind.Key] > 0 {
 			data.Kinds = append(data.Kinds, RoadmapKind{MemoryKind: kind, LeftOut: !slices.Contains(settings.KeptKinds, kind.Key), Count: counts[kind.Key]})
@@ -499,7 +537,7 @@ func (app *Application) roadmapData(ctx context.Context, years int) (RoadmapData
 	if err != nil {
 		return data, err
 	}
-	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, nil, plan, data.Years*12, clock.Now())
+	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, upcoming, plan, data.Years*12, clock.Now())
 	data.chart(roadmapMarkers(data.Roadmap.History, data.Memories, chosen, transactions))
 	return data, nil
 }
@@ -565,6 +603,28 @@ func (d *RoadmapData) chart(markers map[int][]RoadmapMarker) {
 			d.MarkerNotes[i] = append(d.MarkerNotes[i], marker.Note())
 		}
 	}
+	last = len(r.History) - 1
+	for range d.Labels {
+		d.Planned = append(d.Planned, nil)
+		d.PlannedNotes = append(d.PlannedNotes, nil)
+		d.PlannedAccents = append(d.PlannedAccents, "")
+	}
+	along := d.Plan
+	if !r.HasPlan() {
+		along = d.Trend
+	}
+	for _, u := range r.Upcoming {
+		i := last + monthsBetween(r.History[last].Month, u.Month)
+		if i >= len(along) || along[i] == nil {
+			continue
+		}
+		kind := models.MemoryKindByKey(u.Memory.Kind)
+		if d.Planned[i] == nil {
+			d.Planned[i] = along[i]
+			d.PlannedAccents[i] = kind.Accent
+		}
+		d.PlannedNotes[i] = append(d.PlannedNotes[i], fmt.Sprintf("%s (%s) planned, %s", u.Memory.Title, kind.Label, fmtCurrency(-u.Amount)))
+	}
 }
 
 // BudgetOutlook is the roadmap brought to the budget page: what the budget
@@ -625,4 +685,55 @@ func (app *Application) BudgetOutlook(c *echo.Context) error {
 		return err
 	}
 	return c.Render(http.StatusOK, "budget.outlook", budgetOutlook(data))
+}
+
+// RoadmapAddPlan plans a memory still to come, for a month and an amount, and
+// renders the roadmap with it taken off the projections.
+func (app *Application) RoadmapAddPlan(c *echo.Context) error {
+	title := strings.TrimSpace(c.FormValue("title"))
+	if title == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "Give the plan a name.")
+	}
+	month, err := time.Parse("2006-01", c.FormValue("month"))
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "Choose the month it's planned for.")
+	}
+	now := clock.Now().UTC()
+	if month.Before(time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)) {
+		return echo.NewHTTPError(http.StatusBadRequest, "A plan is for this month or later.")
+	}
+	amount, err := strconv.ParseFloat(c.FormValue("amount"), 64)
+	if err != nil || amount <= 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "Say roughly what it will cost.")
+	}
+	memory := models.Memory{
+		Id:            newID(),
+		Title:         title,
+		Kind:          models.MemoryKindByKey(c.FormValue("kind")).Key,
+		CreatedAt:     time.Now(),
+		PlannedFor:    month,
+		PlannedAmount: roundCents(amount),
+	}
+	if err := app.store.SaveMemory(c.Request().Context(), memory); err != nil {
+		return err
+	}
+	return app.renderRoadmap(c)
+}
+
+// RoadmapDeletePlan drops a plan, and renders the roadmap without it. Only a
+// plan nothing has been linked to goes from here: a memory with purchases in
+// it is deleted from its own page, where they are listed.
+func (app *Application) RoadmapDeletePlan(c *echo.Context) error {
+	ctx := c.Request().Context()
+	memory, err := app.store.GetMemory(ctx, c.Param("id"))
+	if err != nil {
+		return lookupError(err, "That plan no longer exists.")
+	}
+	if !memory.Planned() || len(memory.TransactionIDs) > 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "Delete a memory with purchases in it from its own page.")
+	}
+	if err := app.store.DeleteMemory(ctx, memory.Id); err != nil {
+		return err
+	}
+	return app.renderRoadmap(c)
 }

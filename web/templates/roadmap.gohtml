@@ -71,6 +71,56 @@
         </div>
         {{ end }}
     </div>
+
+    <!-- Plans: goals and one-offs still to come, each a memory planned
+         ahead, taken off the projections from its month. -->
+    <div class="b-card b-card-pad mb-3" id="roadmap-plans">
+        {{ template "cardHead" (dict "Title" "Plans" "Sub" "Goals and one-offs to come, taken off your projections from their month." "Chip" "bi-calendar-event" "Accent" "plum") }}
+        {{ if .Plans }}
+        <div class="d-flex flex-column gap-2 mb-3">
+            {{ range .Plans }}
+            {{ $kind := .MemoryKind }}
+            <div class="d-flex align-items-center gap-2 border rounded px-3 py-2">
+                <i class="bi {{ $kind.Icon }} flex-shrink-0" aria-hidden="true"></i>
+                <span class="min-width-0 flex-grow-1">
+                    <span class="d-block text-truncate fw-semibold">{{ .Title }}</span>
+                    <span class="d-block text-truncate small text-body-secondary">
+                        {{ $kind.Label }} · {{ .PlannedFor.Format "Jan 2006" }}{{ if $.Passed . }} · passed{{ end }}
+                    </span>
+                </span>
+                <span class="flex-shrink-0 small">{{ fmtCurrency .PlannedAmount }}</span>
+                {{ if not .TransactionIDs }}
+                <button type="button" class="btn btn-sm btn-link text-body-secondary p-0 ms-2 flex-shrink-0"
+                        hx-delete="/roadmap/plans/{{ .Id }}" hx-vals='{"years": "{{ $.Years }}"}' hx-target="#main"
+                        aria-label="Remove {{ .Title }}" title="Remove">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+                {{ end }}
+            </div>
+            {{ end }}
+        </div>
+        {{ end }}
+        <form class="row g-2 align-items-end" hx-post="/roadmap/plans" hx-target="#main">
+            <input type="hidden" name="years" value="{{ .Years }}">
+            <div class="col-12 col-md-4">
+                {{ template "field" (dict "ID" "plan-title" "Label" "Plan" "Name" "title" "Placeholder" "Japan, a new car…" "Size" "sm" "Required" true) }}
+            </div>
+            <div class="col-6 col-md-2">
+                {{ template "select" (dict "ID" "plan-kind" "Label" "Kind" "Name" "kind" "Size" "sm" "Options" .AllKinds "Selected" "trip") }}
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="b-field-label" for="plan-month">Month</label>
+                <input id="plan-month" name="month" type="month" class="form-control form-control-sm" required
+                       min="{{ .Month.Format "2006-01" }}" value="{{ .Month.Format "2006-01" }}">
+            </div>
+            <div class="col-8 col-md-3">
+                {{ template "moneyInput" (dict "ID" "plan-amount" "Label" "Cost" "Name" "amount" "Size" "sm" "Required" true) }}
+            </div>
+            <div class="col-4 col-md-1">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Add</button>
+            </div>
+        </form>
+    </div>
     {{ else }}
     <div class="b-card b-card-pad mb-3">
         {{ template "empty" (dict "Icon" "bi-signpost-split" "Title" "Choose what counts"
@@ -167,6 +217,26 @@
 
             // Memories sit on the history as dots in their kind's colour,
             // drawn over the lines, each saying on hover what it was.
+            // What is planned sits ahead on the projection it is taken off,
+            // hollow, as it has not happened yet.
+            const planned = {{ .Planned }} || [];
+            if (planned.some(v => v !== null)) {
+                const plannedAccents = {{ .PlannedAccents }};
+                datasets.push({
+                    label: "Planned",
+                    data: planned,
+                    notes: {{ .PlannedNotes }},
+                    showLine: false,
+                    order: -1,
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointBorderWidth: 2,
+                    pointBackgroundColor: window.budge.surface,
+                    pointBorderColor: ctx => window.budge.colour(plannedAccents[ctx.dataIndex]),
+                    borderColor: window.budge.colour("muted")
+                });
+            }
+
             const markers = {{ .Markers }} || [];
             if (markers.some(v => v !== null)) {
                 const accents = {{ .MarkerAccents }};
@@ -224,7 +294,7 @@
                             display: datasets.some(d => d.label !== "Actual" && !d.notes),
                             align: "end",
                             // The dots explain themselves on hover.
-                            labels: {color: ink, boxWidth: 24, boxHeight: 0, filter: item => item.text !== "Memories"}
+                            labels: {color: ink, boxWidth: 24, boxHeight: 0, filter: item => item.text !== "Memories" && item.text !== "Planned"}
                         },
                         tooltip: {
                             filter: item => item.parsed.y !== null,
