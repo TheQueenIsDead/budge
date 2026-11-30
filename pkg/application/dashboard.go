@@ -38,10 +38,17 @@ type DashboardData struct {
 	// category is opened below them.
 	SpendHighlights []SpendSummary
 
-	// Insights is the category opened on the page, or the recurring
-	// payments, in a panel of its own that changes without the rest.
+	// Insights is the category opened on the page, in a panel of its own
+	// that changes without the rest.
 	Insights InsightsData
+
+	// ComingUp are the soonest of the recurring payments due within the
+	// fortnight, a heads-up for the full list on the transactions page.
+	ComingUp []RecurringPayment
 }
+
+// dashboardComingUp is how many payments due soon the dashboard names.
+const dashboardComingUp = 3
 
 // MerchantLink opens a merchant's transactions over the last 30 days, the
 // ones behind its total.
@@ -421,10 +428,15 @@ func dashboardMonthsStart(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, -5, 0)
 }
 
-// Dashboard renders the home page: the headline figures, the category or
-// recurring payments opened in its panel, and the charts and lists after.
-// Choosing a category asks for the panel alone, which is all that is drawn.
+// Dashboard renders the home page: the headline figures, the category opened
+// in its panel, and the charts and lists after. Choosing a category asks for
+// the panel alone, which is all that is drawn.
 func (app *Application) Dashboard(c *echo.Context) error {
+	// The recurring payments were a view of this panel before they moved to
+	// the transactions page.
+	if c.QueryParam("view") == transactionsRecurring {
+		return c.Redirect(http.StatusMovedPermanently, recurringPath)
+	}
 	insights, err := app.insightsData(c)
 	if err != nil {
 		return err
@@ -438,6 +450,11 @@ func (app *Application) Dashboard(c *echo.Context) error {
 		return c.NoContent(http.StatusInternalServerError)
 	}
 	data.Insights = insights
+	// The heads-up is worth having, but not worth losing the page over.
+	if found, marks, err := app.readRecurring(c.Request().Context(), clock.Now()); err == nil {
+		coming := BuildRecurringView(found, marks.Marks).ComingUp
+		data.ComingUp = coming[:min(len(coming), dashboardComingUp)]
+	}
 	return c.Render(http.StatusOK, "dashboard", data)
 }
 

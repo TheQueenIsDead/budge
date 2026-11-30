@@ -39,11 +39,10 @@ func recurringApp(t *testing.T) *Application {
 // recurringPage requests the recurring view, as a swap from the pills does.
 func recurringPage(t *testing.T, app *Application) string {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/?view=recurring", nil)
+	req := httptest.NewRequest(http.MethodGet, recurringPath, nil)
 	req.Header.Set("HX-Request", "true")
-	req.Header.Set("HX-Target", insightsPanel)
 	rec := httptest.NewRecorder()
-	require.NoError(t, app.Dashboard(app.http.NewContext(req, rec)))
+	require.NoError(t, app.Transactions(app.http.NewContext(req, rec)))
 	require.Equal(t, http.StatusOK, rec.Code)
 	return rec.Body.String()
 }
@@ -52,11 +51,10 @@ func TestRenderRecurring(t *testing.T) {
 	app := recurringApp(t)
 	page := recurringPage(t, app)
 
-	t.Run("the pill is on, and the panel is swapped as the others are", func(t *testing.T) {
-		assert.Contains(t, page, `href="/?view=recurring"`)
-		assert.Regexp(t, `b-pill-active" href="/\?view=recurring"`, page)
-		assert.Contains(t, page, `id="insights-panel"`)
-		assert.NotContains(t, page, "insightsChart", "no category chart")
+	t.Run("it is the transactions page's Recurring view, swapped as a panel", func(t *testing.T) {
+		assert.Regexp(t, `class="active" aria-current="page">Recurring`, page)
+		assert.Contains(t, page, `id="recurring-panel"`)
+		assert.Contains(t, page, `hx-select="#recurring-panel"`)
 	})
 
 	t.Run("what they come to", func(t *testing.T) {
@@ -88,7 +86,7 @@ func TestRenderRecurring(t *testing.T) {
 	})
 
 	t.Run("each can be marked either way", func(t *testing.T) {
-		assert.Contains(t, page, `hx-post="/insights/recurring/mark"`)
+		assert.Contains(t, page, `hx-post="/transactions/recurring/mark"`)
 		assert.Contains(t, page, `&#34;mark&#34;:&#34;not-recurring&#34;`)
 		assert.Contains(t, page, `&#34;mark&#34;:&#34;cancelled&#34;`)
 		assert.Contains(t, page, `title="Not recurring: hide it"`)
@@ -111,11 +109,11 @@ func TestRecurringMarkAndUndo(t *testing.T) {
 
 	t.Run("not recurring hides it", func(t *testing.T) {
 		c, rec := postForm(t, app, url.Values{"merchant": {"little bird cafe"}, "mark": {models.RecurringNotRecurring}})
-		require.NoError(t, app.InsightsRecurringMark(c))
+		require.NoError(t, app.RecurringMark(c))
 		page := rec.Body.String()
 		hidden := page[strings.Index(page, `id="recurring-hidden"`):]
 		assert.Contains(t, hidden, "Little Bird Cafe")
-		assert.Contains(t, hidden, `hx-post="/insights/recurring/undo"`)
+		assert.Contains(t, hidden, `hx-post="/transactions/recurring/undo"`)
 		assert.NotContains(t, page, `id="recurring-weekly"`, "it has left the active list")
 
 		marks, err := app.store.GetRecurringMarks(t.Context())
@@ -125,7 +123,7 @@ func TestRecurringMarkAndUndo(t *testing.T) {
 
 	t.Run("cancelled stops it", func(t *testing.T) {
 		c, rec := postForm(t, app, url.Values{"merchant": {"neon"}, "mark": {models.RecurringCancelled}})
-		require.NoError(t, app.InsightsRecurringMark(c))
+		require.NoError(t, app.RecurringMark(c))
 		page := rec.Body.String()
 		stopped := page[strings.Index(page, `id="recurring-stopped"`):strings.Index(page, `id="recurring-hidden"`)]
 		assert.Contains(t, stopped, "Neon")
@@ -135,7 +133,7 @@ func TestRecurringMarkAndUndo(t *testing.T) {
 
 	t.Run("undo brings it back", func(t *testing.T) {
 		c, rec := postForm(t, app, url.Values{"merchant": {"little bird cafe"}})
-		require.NoError(t, app.InsightsRecurringUndo(c))
+		require.NoError(t, app.RecurringUndo(c))
 		page := rec.Body.String()
 		assert.Contains(t, page, `id="recurring-weekly"`)
 		assert.NotContains(t, page, `id="recurring-hidden"`)
@@ -147,13 +145,13 @@ func TestRecurringMarkAndUndo(t *testing.T) {
 
 	t.Run("a mark budge does not know is refused", func(t *testing.T) {
 		c, _ := postForm(t, app, url.Values{"merchant": {"neon"}, "mark": {"whatever"}})
-		assert.Error(t, app.InsightsRecurringMark(c))
+		assert.Error(t, app.RecurringMark(c))
 	})
 
 	t.Run("as is one naming no payment", func(t *testing.T) {
 		c, _ := postForm(t, app, url.Values{"mark": {models.RecurringCancelled}})
-		assert.Error(t, app.InsightsRecurringMark(c))
+		assert.Error(t, app.RecurringMark(c))
 		c, _ = postForm(t, app, url.Values{})
-		assert.Error(t, app.InsightsRecurringUndo(c))
+		assert.Error(t, app.RecurringUndo(c))
 	})
 }

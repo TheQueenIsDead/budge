@@ -105,6 +105,9 @@ func GroupTransactionsByDay(transactions []models.Transaction, location *time.Lo
 }
 
 func (app *Application) Transactions(c *echo.Context) error {
+	if c.QueryParam("view") == transactionsRecurring {
+		return app.renderRecurringPage(c)
+	}
 	ctx := c.Request().Context()
 
 	account := c.QueryParam("account")

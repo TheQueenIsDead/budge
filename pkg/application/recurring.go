@@ -4,12 +4,15 @@ import (
 	"cmp"
 	"context"
 	"math"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/TheQueenIsDead/budge/pkg/clock"
 	"github.com/TheQueenIsDead/budge/pkg/database/models"
+	"github.com/labstack/echo/v5"
 )
 
 // Recurring payments are the subscriptions and bills that come round on their
@@ -436,7 +439,7 @@ func daysBetween(from, to time.Time) int {
 	return int(math.Round(to.Sub(from).Hours() / 24))
 }
 
-// RecurringView is the recurring payments as the dashboard's panel shows them,
+// RecurringView is the recurring payments as the transactions page shows them,
 // with the owner's marks applied.
 type RecurringView struct {
 	// Groups are the active payments, by cadence, weekly first.
@@ -537,4 +540,74 @@ func applyRecurringMarks(found []RecurringPayment, marks map[string]string) []Re
 		}
 	}
 	return marked
+}
+
+// transactionsRecurring is the transactions page's view of the recurring
+// payments, and recurringPath where it is.
+const (
+	transactionsRecurring = "recurring"
+	recurringPath         = "/transactions?view=" + transactionsRecurring
+)
+
+// recurringView reads the recurring payments, with the owner's marks.
+func (app *Application) recurringView(c *echo.Context) (RecurringView, error) {
+	found, marks, err := app.readRecurring(c.Request().Context(), clock.Now())
+	if err != nil {
+		app.Toast(c, "Error", "Could not load the recurring payments.")
+		return RecurringView{}, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	return BuildRecurringView(found, marks.Marks), nil
+}
+
+// renderRecurringPage draws the transactions page on its recurring payments.
+func (app *Application) renderRecurringPage(c *echo.Context) error {
+	view, err := app.recurringView(c)
+	if err != nil {
+		return err
+	}
+	return c.Render(http.StatusOK, "transactions.recurring", view)
+}
+
+// renderRecurring answers a change to a recurring payment with the panel,
+// as it now stands.
+func (app *Application) renderRecurring(c *echo.Context) error {
+	view, err := app.recurringView(c)
+	if err != nil {
+		return err
+	}
+	return c.Render(http.StatusOK, "recurring.panel", view)
+}
+
+// RecurringMark records what the owner says of a recurring payment: that it
+// is not recurring, or has been cancelled. Either leaves it out of the
+// totals and stops it raising anything.
+func (app *Application) RecurringMark(c *echo.Context) error {
+	mark := c.FormValue("mark")
+	if !models.ValidRecurringMark(mark) {
+		return echo.NewHTTPError(http.StatusBadRequest, "Mark it not recurring, or cancelled.")
+	}
+	return app.updateRecurringMarks(c, func(marks map[string]string, key string) { marks[key] = mark })
+}
+
+// RecurringUndo takes back what the owner said of a recurring payment, so it
+// is found as its payments say again.
+func (app *Application) RecurringUndo(c *echo.Context) error {
+	return app.updateRecurringMarks(c, func(marks map[string]string, key string) { delete(marks, key) })
+}
+
+func (app *Application) updateRecurringMarks(c *echo.Context, apply func(marks map[string]string, key string)) error {
+	ctx := c.Request().Context()
+	key := strings.TrimSpace(c.FormValue("merchant"))
+	if key == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "Say which payment.")
+	}
+	marks, err := app.store.GetRecurringMarks(ctx)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	apply(marks.Marks, key)
+	if err := app.store.SaveRecurringMarks(ctx, marks); err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	return app.renderRecurring(c)
 }

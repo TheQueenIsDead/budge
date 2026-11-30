@@ -19,7 +19,7 @@ func TestPagesLoadClean(t *testing.T) {
 		charts     int // at least
 	}{
 		{"dashboard", "/", 3},
-		{"recurring", "/?view=recurring", 2},
+		{"recurring", "/transactions?view=recurring", 0},
 		{"insights, moved to the dashboard", "/insights?group=fuel", 3},
 		{"budget", "/budget", 1},
 		{"income", "/budget/income", 0},

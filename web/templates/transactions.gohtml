@@ -2,6 +2,8 @@
 
     {{ template "pageHead" (dict "Title" "Transactions" "Sub" "Everything that moved, newest first.") }}
 
+    {{ template "transactions.views" (dict "Recurring" false) }}
+
     <!-- Filters. Sticky, so search stays reachable well down a long list. -->
     <div class="b-filters">
         {{/* The listeners name the filters by id. A bare "from:select" would
@@ -328,6 +330,15 @@
      A transaction already in a memory shows which, and can be moved to
      another. Every transaction is drawn twice, as a phone card and a table
      row, so the id carries the layout to keep the two copies apart. */}}
+{{/* Every transaction, or the recurring payments found among them. */}}
+{{ define "transactions.views" }}
+<div class="mb-3" hx-boost="true" hx-target="#main">
+    {{ template "segment" (dict "Items" (list
+        (dict "Href" "/transactions" "Label" "All" "Active" (not .Recurring))
+        (dict "Href" "/transactions?view=recurring" "Label" "Recurring" "Active" .Recurring))) }}
+</div>
+{{ end }}
+
 {{ define "transactions.memory" }}
 {{ if .MemoryID }}
     {{/* Already in a memory: it opens the memory's page, which comes back to

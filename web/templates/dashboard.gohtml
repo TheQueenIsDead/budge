@@ -74,6 +74,30 @@
         </div>
     </div>
 
+    <!-- What is due soon, from the recurring payments, which are listed in
+         full on the transactions page. -->
+    {{ if .ComingUp }}
+        <div class="b-card mb-3" id="dashboard-coming-up">
+            <div class="b-conn">
+                <span class="b-chip b-chip-sm"><i class="bi bi-calendar-event" aria-hidden="true"></i></span>
+                <h3 class="b-conn-name flex-grow-1">Coming up</h3>
+                <a class="b-pill flex-shrink-0" href="/transactions?view=recurring" hx-boost="true" hx-target="#main">
+                    Recurring <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <ul class="b-acct-list">
+                {{ range .ComingUp }}
+                    <li>
+                        {{ template "listRow" (dict "Accent" .Accent "Class" (and .DueSoon "b-rail")
+                            "Chip" .Icon "ChipSm" true "Title" .Name "Link" .Link "LinkTitle" "See these payments"
+                            "Meta" (printf "Due %s" .When) "MetaIcon" "bi-calendar"
+                            "Figure" (fmtCurrency .Usual) "FigureNote" (and (not .Fixed) "varies")) }}
+                    </li>
+                {{ end }}
+            </ul>
+        </div>
+    {{ end }}
+
     <!-- Every link in the panel swaps it alone. The rest of the page does not
          depend on the category chosen, so replacing it reflows the whole page
          and moves the viewport out from under whatever was just tapped.

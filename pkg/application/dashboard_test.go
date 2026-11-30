@@ -126,11 +126,30 @@ func TestInsightsMovedToTheHomePage(t *testing.T) {
 	for path, want := range map[string]string{
 		"/insights":                "/",
 		"/insights?group=fuel":     "/?group=fuel",
-		"/insights?view=recurring": "/?view=recurring",
+		"/insights?view=recurring": recurringPath,
 	} {
 		rec := httptest.NewRecorder()
 		require.NoError(t, app.Insights(app.http.NewContext(httptest.NewRequest(http.MethodGet, path, nil), rec)))
 		assert.Equal(t, http.StatusMovedPermanently, rec.Code, path)
 		assert.Equal(t, want, rec.Header().Get("Location"), path)
 	}
+}
+
+func TestDashboardSendsTheRecurringPaymentsToTheTransactionsPage(t *testing.T) {
+	app := newTestApp(t)
+	rec := httptest.NewRecorder()
+	require.NoError(t, app.Dashboard(app.http.NewContext(httptest.NewRequest(http.MethodGet, "/?view=recurring", nil), rec)))
+	assert.Equal(t, http.StatusMovedPermanently, rec.Code)
+	assert.Equal(t, recurringPath, rec.Header().Get("Location"))
+}
+
+func TestDashboardNamesWhatIsComingUp(t *testing.T) {
+	app := recurringApp(t)
+	rec := httptest.NewRecorder()
+	require.NoError(t, app.Dashboard(app.http.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)))
+	page := rec.Body.String()
+
+	assert.Contains(t, page, `id="dashboard-coming-up"`)
+	assert.Contains(t, page, "AA Insurance", "the insurance is due within the fortnight")
+	assert.Contains(t, page, `href="/transactions?view=recurring"`)
 }

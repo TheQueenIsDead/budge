@@ -310,11 +310,11 @@ func NewApplication(store *database.Store, integrations *integrations.Integratio
 
 	// Insights
 	app.http.GET("/insights", app.Insights)
-	app.http.POST("/insights/recurring/mark", app.InsightsRecurringMark)
-	app.http.POST("/insights/recurring/undo", app.InsightsRecurringUndo)
 
 	// Transactions
 	app.http.GET("/transactions", app.Transactions)
+	app.http.POST("/transactions/recurring/mark", app.RecurringMark)
+	app.http.POST("/transactions/recurring/undo", app.RecurringUndo)
 
 	// Timeline: the purchases worth remembering, and the memories made of them.
 	app.http.GET("/timeline", app.Timeline)

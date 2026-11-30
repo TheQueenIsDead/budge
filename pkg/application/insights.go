@@ -3,7 +3,6 @@ package application
 import (
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/TheQueenIsDead/budge/pkg/clock"
@@ -28,16 +27,7 @@ type InsightsData struct {
 	// Links open the transactions behind each bar of the chart, oldest first,
 	// so the last two are this period and the one before.
 	Links []string
-
-	// View is InsightsRecurring for the recurring payments, in place of a
-	// category, or empty.
-	View      string
-	Recurring RecurringView
 }
-
-// InsightsRecurring is the view of the recurring payments, one more pill
-// after the categories.
-const InsightsRecurring = "recurring"
 
 // insightsPanel is the id of the home page's panel, which htmx names as the
 // target of anything that changes it alone.
@@ -67,9 +57,13 @@ func (d InsightsData) link(n int) string {
 // a year, plus a month of slack so the oldest bucket is not clipped.
 const insightsHistory = 14
 
-// Insights was a page of its own before it joined the home page. Its links,
-// a category or the recurring payments, still land on the same view there.
+// Insights was a page of its own before it joined the home page. Its
+// categories land on the same view there, and its recurring payments on the
+// transactions page, where they went after.
 func (app *Application) Insights(c *echo.Context) error {
+	if c.QueryParam("view") == transactionsRecurring {
+		return c.Redirect(http.StatusMovedPermanently, recurringPath)
+	}
 	target := "/"
 	if query := c.Request().URL.RawQuery; query != "" {
 		target += "?" + query
@@ -77,11 +71,8 @@ func (app *Application) Insights(c *echo.Context) error {
 	return c.Redirect(http.StatusMovedPermanently, target)
 }
 
-// insightsData reads the category asked for, or the recurring payments.
+// insightsData reads the category asked for.
 func (app *Application) insightsData(c *echo.Context) (InsightsData, error) {
-	if c.QueryParam("view") == InsightsRecurring {
-		return app.recurringData(c)
-	}
 	ctx := c.Request().Context()
 
 	now := clock.Now()
@@ -128,62 +119,4 @@ func (app *Application) insightsData(c *echo.Context) (InsightsData, error) {
 		WindowEnd:   end,
 		Links:       summary.Links(),
 	}, nil
-}
-
-// recurringData reads the recurring payments for the panel.
-func (app *Application) recurringData(c *echo.Context) (InsightsData, error) {
-	found, marks, err := app.readRecurring(c.Request().Context(), clock.Now())
-	if err != nil {
-		app.Toast(c, "Error", "Could not load the recurring payments.")
-		return InsightsData{}, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	return InsightsData{
-		Groups:    SpendGroups(),
-		View:      InsightsRecurring,
-		Recurring: BuildRecurringView(found, marks.Marks),
-	}, nil
-}
-
-// renderRecurring answers a change to a recurring payment with the panel,
-// as it now stands.
-func (app *Application) renderRecurring(c *echo.Context) error {
-	data, err := app.recurringData(c)
-	if err != nil {
-		return err
-	}
-	return c.Render(http.StatusOK, "insights.panel", data)
-}
-
-// InsightsRecurringMark records what the owner says of a recurring payment:
-// that it is not recurring, or has been cancelled. Either leaves it out of
-// the totals and stops it raising anything.
-func (app *Application) InsightsRecurringMark(c *echo.Context) error {
-	mark := c.FormValue("mark")
-	if !models.ValidRecurringMark(mark) {
-		return echo.NewHTTPError(http.StatusBadRequest, "Mark it not recurring, or cancelled.")
-	}
-	return app.updateRecurringMarks(c, func(marks map[string]string, key string) { marks[key] = mark })
-}
-
-// InsightsRecurringUndo takes back what the owner said of a recurring
-// payment, so it is found as its payments say again.
-func (app *Application) InsightsRecurringUndo(c *echo.Context) error {
-	return app.updateRecurringMarks(c, func(marks map[string]string, key string) { delete(marks, key) })
-}
-
-func (app *Application) updateRecurringMarks(c *echo.Context, apply func(marks map[string]string, key string)) error {
-	ctx := c.Request().Context()
-	key := strings.TrimSpace(c.FormValue("merchant"))
-	if key == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "Say which payment.")
-	}
-	marks, err := app.store.GetRecurringMarks(ctx)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	apply(marks.Marks, key)
-	if err := app.store.SaveRecurringMarks(ctx, marks); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
-	}
-	return app.renderRecurring(c)
 }
