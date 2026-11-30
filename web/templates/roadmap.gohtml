@@ -95,7 +95,10 @@
                         <span class="d-block text-truncate fw-semibold">{{ .Name }}</span>
                         <span class="d-block text-truncate small text-body-secondary">{{ .Connection.Name }}{{ with .FormattedAccount }} · {{ . }}{{ end }}</span>
                     </span>
-                    <span class="flex-shrink-0 small">{{ fmtCurrency .Balance.Current }}</span>
+                    <span class="flex-shrink-0 small text-end">
+                        {{ fmtCurrency .Counted }}
+                        {{ if .Drawable }}<span class="d-block text-body-secondary">available</span>{{ end }}
+                    </span>
                 </label>
             </div>
             {{ end }}

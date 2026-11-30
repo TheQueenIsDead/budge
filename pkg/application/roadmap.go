@@ -139,15 +139,18 @@ func roadmapHistory(accounts []models.Account, transactions []models.Transaction
 	}
 	histories := make([]history, 0, len(accounts))
 	for _, account := range accounts {
-		h := history{current: account.Balance.Current}
+		// The history walks back from what the account holds, so moving
+		// that moves every month with it.
+		shift := RoadmapBalance(account) - account.Balance.Current
+		h := history{current: account.Balance.Current + shift}
 		_, _, balances := BuildAccountBalanceAllTime(account, byAccount[account.Id], now)
 		if len(balances) > 0 {
 			h.start = balances[0].Month
 			h.balances = make(map[time.Time]float64, len(balances))
 			for _, b := range balances {
-				h.balances[b.Month] = b.Balance
+				h.balances[b.Month] = b.Balance + shift
 			}
-			h.opening = balances[0].Balance
+			h.opening = balances[0].Balance + shift
 			for _, t := range byAccount[account.Id] {
 				if inMonth(h.start, t.Date) {
 					h.opening -= t.Amount
@@ -178,6 +181,18 @@ func roadmapHistory(accounts []models.Account, transactions []models.Transaction
 	return months
 }
 
+// RoadmapBalance is what an account counts for on the roadmap. An offset or
+// revolving home loan reports what is owed against its limit, say -11,000
+// on a limit of 19,000, but what it holds of the owner's is the 8,000 that
+// can be drawn. An ordinary loan reports nothing available, so a loan that
+// does is one of these.
+func RoadmapBalance(account models.Account) float64 {
+	if IsLoanAccount(account.Type) && account.Balance.Available > 0 {
+		return account.Balance.Available
+	}
+	return account.Balance.Current
+}
+
 // roadmapYears are the spans ahead the roadmap can look, the first the default.
 var roadmapYears = []int{5, 1, 3, 10}
 
@@ -186,6 +201,11 @@ type RoadmapAccount struct {
 	models.Account
 	Chosen bool
 }
+
+// Counted is what the account counts for, and Drawable whether that is what
+// can be drawn on a loan rather than its balance.
+func (a RoadmapAccount) Counted() float64 { return RoadmapBalance(a.Account) }
+func (a RoadmapAccount) Drawable() bool   { return a.Counted() != a.Balance.Current }
 
 // RoadmapData is the view-model rendered by GET /roadmap. The chart's series
 // run over Labels together, each null where it has nothing to show, so the

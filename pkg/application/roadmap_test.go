@@ -115,3 +115,35 @@ func TestRoadmapWithoutABudgetHasNoPlan(t *testing.T) {
 func TestRoadmapGapIsHowFarTheTrendRunsAheadOfThePlan(t *testing.T) {
 	assert.Equal(t, -90.0, Roadmap{TrendMonthly: 430, PlanMonthly: 520}.Gap())
 }
+
+func TestRoadmapCountsWhatCanBeDrawnOnAnOffsetLoan(t *testing.T) {
+	offset := roadmapAccount("offset", -11000)
+	offset.Type = "LOAN"
+	offset.Balance.Available = 8000
+	transactions := []models.Transaction{
+		dated("offset", -2000, 2026, time.May),
+		dated("offset", 500, 2026, time.June),
+	}
+
+	roadmap := BuildRoadmap([]models.Account{offset}, transactions, RoadmapPlan{}, 0, roadmapNow)
+
+	assert.Equal(t, []MonthBalance{
+		{Month: month(2026, time.May), Balance: 7500},
+		{Month: month(2026, time.June), Balance: 8000},
+	}, roadmap.History, "the history keeps its shape, drawn from what is available today")
+}
+
+func TestRoadmapBalance(t *testing.T) {
+	loan := func(current, available float64) models.Account {
+		a := account("loan", "Loan", "Bank", "LOAN", current)
+		a.Balance.Available = available
+		return a
+	}
+	card := account("card", "Visa", "Bank", "CREDITCARD", -640)
+	card.Balance.Available = 9360
+
+	assert.Equal(t, 8000.0, RoadmapBalance(loan(-11000, 8000)), "an offset loan counts what can be drawn")
+	assert.Equal(t, -250000.0, RoadmapBalance(loan(-250000, 0)), "an ordinary loan counts what is owed")
+	assert.Equal(t, -640.0, RoadmapBalance(card), "a credit card's limit is not money of the owner's")
+	assert.Equal(t, 12800.0, RoadmapBalance(account("saver", "Saver", "Bank", "SAVINGS", 12800)))
+}
