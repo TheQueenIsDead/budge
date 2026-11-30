@@ -436,7 +436,7 @@ func daysBetween(from, to time.Time) int {
 	return int(math.Round(to.Sub(from).Hours() / 24))
 }
 
-// RecurringView is the recurring payments as the Insights page shows them,
+// RecurringView is the recurring payments as the dashboard's panel shows them,
 // with the owner's marks applied.
 type RecurringView struct {
 	// Groups are the active payments, by cadence, weekly first.

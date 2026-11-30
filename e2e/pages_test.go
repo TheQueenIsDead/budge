@@ -18,9 +18,9 @@ func TestPagesLoadClean(t *testing.T) {
 		name, path string
 		charts     int // at least
 	}{
-		{"dashboard", "/", 1},
-		{"insights", "/insights", 1},
-		{"recurring", "/insights?view=recurring", 0},
+		{"dashboard", "/", 3},
+		{"recurring", "/?view=recurring", 2},
+		{"insights, moved to the dashboard", "/insights?group=fuel", 3},
 		{"budget", "/budget", 1},
 		{"income", "/budget/income", 0},
 		{"roadmap", "/roadmap", 1},

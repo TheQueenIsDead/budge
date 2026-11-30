@@ -42,8 +42,8 @@ func (c Cadence) Periods() int {
 	return 12
 }
 
-// SpendGroup is a budge category or subcategory tracked on the dashboard and
-// insights pages, answering a recurring question ("how much fuel did I
+// SpendGroup is a budge category or subcategory tracked on the dashboard, in
+// its highlights and its category panel, answering a recurring question ("how much fuel did I
 // buy?"). Its name, icon and colour are the category's own, so a tile and the
 // transactions behind it look the same.
 type SpendGroup struct {
@@ -79,7 +79,7 @@ func (g SpendGroup) Matches(tx models.Transaction) bool {
 	return key == g.Key || models.TopBudgetCategory(key).Key == g.Key
 }
 
-// trackedSpend is what the dashboard and insights pages track, by category
+// trackedSpend is what the dashboard tracks, by category
 // key. Order is display order: the questions asked most often come first.
 var trackedSpend = []SpendGroup{
 	{Key: "groceries", Cadence: CadenceWeekly, RollingDays: 7},
@@ -337,7 +337,7 @@ func BuildSpendBuckets(transactions []models.Transaction, group SpendGroup, cade
 }
 
 // BuildSpendSummary folds a group's transactions into the comparison the
-// dashboard and insights pages both render.
+// dashboard's highlights and its category panel both render.
 func BuildSpendSummary(transactions []models.Transaction, group SpendGroup, cadence Cadence, now time.Time) SpendSummary {
 	if !cadence.Valid() {
 		cadence = group.Cadence

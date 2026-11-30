@@ -96,7 +96,6 @@
 
                 <div class="d-none d-md-flex align-items-center gap-1" hx-boost="true" hx-target="#main">
                     <a class="b-nav-link" data-nav href="/">Dashboard</a>
-                    <a class="b-nav-link" data-nav href="/insights">Insights</a>
                     <a class="b-nav-link" data-nav href="/transactions">Transactions</a>
                     <a class="b-nav-link" data-nav href="/timeline">Timeline</a>
                     <a class="b-nav-link" data-nav href="/portfolio">Portfolio</a>
@@ -121,15 +120,11 @@
                               hx-swap="innerHTML"></span>
                     </a>
 
-                    <!-- The timeline and the roadmap do not earn tab slots, so on
-                         mobile they live up here: one looking back, one ahead. -->
+                    <!-- The timeline does not earn a tab slot, so on mobile it
+                         lives up here. -->
                     <a class="b-nav-link d-md-none px-2" data-nav href="/timeline"
                        aria-label="Timeline" hx-boost="true" hx-target="#main">
                         <i class="bi bi-clock-history fs-5"></i>
-                    </a>
-                    <a class="b-nav-link d-md-none px-2" data-nav href="/roadmap"
-                       aria-label="Roadmap" hx-boost="true" hx-target="#main">
-                        <i class="bi bi-signpost-split fs-5"></i>
                     </a>
 
                     <!-- How budge itself is running, and how it is set up, sit
@@ -176,10 +171,10 @@
         <!-- Mobile tab bar. Five destinations, within thumb reach. -->
         <nav class="b-tabbar d-md-none" hx-boost="true" hx-target="#main">
             <a data-nav href="/"><i class="bi bi-house-door"></i>Home</a>
-            <a data-nav href="/insights"><i class="bi bi-graph-up-arrow"></i>Insights</a>
             <a data-nav href="/transactions"><i class="bi bi-arrow-left-right"></i>Activity</a>
             <a data-nav href="/portfolio"><i class="bi bi-wallet2"></i>Portfolio</a>
             <a data-nav href="/budget"><i class="bi bi-pie-chart"></i>Budget</a>
+            <a data-nav href="/roadmap"><i class="bi bi-signpost-split"></i>Roadmap</a>
         </nav>
 
         <script nonce="{{ nonce }}">

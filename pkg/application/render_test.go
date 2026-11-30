@@ -263,7 +263,7 @@ func TestRenderLayout(t *testing.T) {
 	})
 
 	t.Run("links every destination", func(t *testing.T) {
-		for _, href := range []string{"/", "/insights", "/transactions", "/portfolio", "/budget", "/roadmap", "/settings"} {
+		for _, href := range []string{"/", "/transactions", "/timeline", "/portfolio", "/budget", "/roadmap", "/settings"} {
 			assert.Contains(t, page, `href="`+href+`"`)
 		}
 	})

@@ -45,8 +45,7 @@ func TestScreenshots(t *testing.T) {
 	base := startBudge(t)
 	pages := []struct{ name, path string }{
 		{"dashboard", "/"},
-		{"insights", "/insights"},
-		{"recurring", "/insights?view=recurring"},
+		{"recurring", "/?view=recurring"},
 		{"budget", "/budget"},
 		{"income", "/budget/income"},
 		{"transactions", "/transactions"},

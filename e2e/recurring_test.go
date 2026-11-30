@@ -8,17 +8,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestRecurringMarkAndUndo opens the recurring payments from Insights'
-// pills and finds the seeded subscription with its price rise. Marked not
+// TestRecurringMarkAndUndo opens the recurring payments from the dashboard
+// panel's pills and finds the seeded subscription with its price rise. Marked not
 // recurring, it moves to the hidden list, and its Undo brings it back. Each
 // is a post from inside the panel, which comes back with the payment moved.
 func TestRecurringMarkAndUndo(t *testing.T) {
 	p := open(t)
-	p.visit("/insights")
+	p.visit("/")
 
-	p.clickText("#main .b-pills a", "Recurring")
+	p.clickText("#insights-panel .b-pills a", "Recurring")
 	p.settle()
-	p.eventually(p.at("/insights?view=recurring"))
+	p.eventually(p.at("/?view=recurring"))
 	p.eventually(p.contains("#main .b-pill-active", "Recurring"))
 
 	neon := `li:has(a[href="/transactions?search=Neon"])`
@@ -37,6 +37,6 @@ func TestRecurringMarkAndUndo(t *testing.T) {
 	p.eventually(p.contains("#recurring-monthly "+neon, "Neon"))
 	assert.False(t, eval[bool](p, `!!document.querySelector('#recurring-hidden')`), "nothing is hidden now")
 
-	p.visit("/insights?view=recurring")
+	p.visit("/?view=recurring")
 	assert.Contains(t, p.text("#recurring-monthly "+neon), "Neon", "and it is still back on a fresh load")
 }
