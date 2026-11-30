@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -256,6 +257,72 @@ type RoadmapData struct {
 	History []*float64
 	Trend   []*float64
 	Plan    []*float64
+
+	// Markers pin memories to the months they happened in, along the
+	// history: a point on its balance, a line for each memory to show on
+	// hover, and the accent of the first, null where there is none.
+	Markers       []*float64
+	MarkerNotes   [][]string
+	MarkerAccents []string
+}
+
+// RoadmapMarker is a memory pinned to the month on the chart where most of
+// its money moved.
+type RoadmapMarker struct {
+	Title  string
+	Kind   models.MemoryKind
+	Total  float64
+	OneOff bool
+}
+
+// Note is the line the marker shows on hover.
+func (m RoadmapMarker) Note() string {
+	note := fmt.Sprintf("%s (%s) %s", m.Title, m.Kind.Label, fmtCurrency(m.Total))
+	if m.OneOff {
+		note += ", left out of pace"
+	}
+	return note
+}
+
+// roadmapMarkers places each memory on the history at the month of its
+// largest transaction in the accounts counted, a trip's flights rather than
+// its last coffee. A memory with nothing in those accounts, or from before
+// the history, is left off.
+func roadmapMarkers(history []MonthBalance, memories []RoadmapMemory, accounts []models.Account, transactions []models.Transaction) map[int][]RoadmapMarker {
+	counted := make(map[string]bool, len(accounts))
+	for _, account := range accounts {
+		counted[account.Id] = true
+	}
+	byID := make(map[string]models.Transaction)
+	for _, t := range transactions {
+		if counted[t.Account] {
+			byID[t.Id] = t
+		}
+	}
+	index := make(map[time.Time]int, len(history))
+	for i, m := range history {
+		index[m.Month] = i
+	}
+
+	markers := make(map[int][]RoadmapMarker)
+	for _, memory := range memories {
+		var largest *models.Transaction
+		for _, id := range memory.TransactionIDs {
+			if t, ok := byID[id]; ok && (largest == nil || math.Abs(t.Amount) > math.Abs(largest.Amount)) {
+				largest = &t
+			}
+		}
+		if largest == nil {
+			continue
+		}
+		date := largest.Date.UTC()
+		i, ok := index[time.Date(date.Year(), date.Month(), 1, 0, 0, 0, 0, time.UTC)]
+		if !ok {
+			continue
+		}
+		markers[i] = append(markers[i], RoadmapMarker{Title: memory.Title, Kind: memory.MemoryKind(), Total: memory.Total, OneOff: memory.Chosen})
+	}
+	return markers
 }
 
 // Since is the month the history starts.
@@ -360,7 +427,7 @@ func (app *Application) renderRoadmap(c *echo.Context) error {
 		return err
 	}
 	data.Roadmap = BuildRoadmap(chosen, transactions, oneOffs, plan, data.Years*12, clock.Now())
-	data.chart()
+	data.chart(roadmapMarkers(data.Roadmap.History, data.Memories, chosen, transactions))
 	return c.Render(http.StatusOK, "roadmap", data)
 }
 
@@ -382,7 +449,7 @@ func (app *Application) roadmapPlan(ctx context.Context) (RoadmapPlan, error) {
 }
 
 // chart lays the history and projections out over one run of months.
-func (d *RoadmapData) chart() {
+func (d *RoadmapData) chart(markers map[int][]RoadmapMarker) {
 	r := d.Roadmap
 	last := len(r.History) - 1
 	point := func(v float64) *float64 { return &v }
@@ -411,6 +478,18 @@ func (d *RoadmapData) chart() {
 		}
 		if i < len(r.Projected) {
 			d.Plan[len(d.Plan)-1] = point(r.Projected[i].Balance)
+		}
+	}
+	for range d.Labels {
+		d.Markers = append(d.Markers, nil)
+		d.MarkerNotes = append(d.MarkerNotes, nil)
+		d.MarkerAccents = append(d.MarkerAccents, "")
+	}
+	for i, pinned := range markers {
+		d.Markers[i] = point(r.History[i].Balance)
+		d.MarkerAccents[i] = pinned[0].Kind.Accent
+		for _, marker := range pinned {
+			d.MarkerNotes[i] = append(d.MarkerNotes[i], marker.Note())
 		}
 	}
 }

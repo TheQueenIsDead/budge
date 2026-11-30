@@ -169,6 +169,26 @@
             {{ if .Roadmap.HasTrend }}datasets.push(line({{ if .Roadmap.HasOneOffs }}"Pace without one-offs"{{ else }}"Recent pace"{{ end }}, {{ .Trend }}, window.budge.colour("sage"), true));{{ end }}
             {{ if .Roadmap.HasPlan }}datasets.push(line("Plan", {{ .Plan }}, window.budge.colour("plum"), true));{{ end }}
 
+            // Memories sit on the history as dots in their kind's colour,
+            // drawn over the lines, each saying on hover what it was.
+            const markers = {{ .Markers }} || [];
+            if (markers.some(v => v !== null)) {
+                const accents = {{ .MarkerAccents }};
+                datasets.push({
+                    label: "Memories",
+                    data: markers,
+                    notes: {{ .MarkerNotes }},
+                    showLine: false,
+                    order: -1,
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointBorderWidth: 2,
+                    pointBorderColor: window.budge.surface,
+                    pointBackgroundColor: ctx => window.budge.colour(accents[ctx.dataIndex]),
+                    borderColor: window.budge.colour("muted")
+                });
+            }
+
             // hx-preserve keeps this canvas across saving and switching spans,
             // so its chart is updated in place. A new canvas would share the
             // old one's id, and htmx's settle would strip the size Chart.js
@@ -177,7 +197,7 @@
             if (existing) {
                 existing.data.labels = {{ .Labels }};
                 existing.data.datasets = datasets;
-                existing.options.plugins.legend.display = datasets.length > 1;
+                existing.options.plugins.legend.display = datasets.some(d => d.label !== "Actual" && !d.notes);
                 existing.update("none");
                 return;
             }
@@ -205,14 +225,15 @@
                     },
                     plugins: {
                         legend: {
-                            display: datasets.length > 1,
+                            display: datasets.some(d => d.label !== "Actual" && !d.notes),
                             align: "end",
-                            labels: {color: ink, boxWidth: 24, boxHeight: 0}
+                            // The dots explain themselves on hover.
+                            labels: {color: ink, boxWidth: 24, boxHeight: 0, filter: item => item.text !== "Memories"}
                         },
                         tooltip: {
                             filter: item => item.parsed.y !== null,
                             callbacks: {
-                                label: ctx => ctx.dataset.label + " $" +
+                                label: ctx => ctx.dataset.notes ? ctx.dataset.notes[ctx.dataIndex] : ctx.dataset.label + " $" +
                                     ctx.parsed.y.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})
                             }
                         }

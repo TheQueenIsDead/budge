@@ -175,3 +175,38 @@ func TestRoadmapTrendLeavesOneOffsOut(t *testing.T) {
 	assert.Equal(t, 350.0, roadmap.TrendMonthly, "and rose 1400 without it")
 	assert.Equal(t, -1400.0, roadmap.History[2].Balance, "the history still shows the roof, in March")
 }
+
+func TestRoadmapMarkersPinMemoriesToTheMonthMostOfTheirMoneyMoved(t *testing.T) {
+	tx := func(id, accountId string, amount float64, year int, m time.Month) models.Transaction {
+		t := dated(accountId, amount, year, m)
+		t.Id = id
+		return t
+	}
+	transactions := []models.Transaction{
+		tx("flights", "main", -2400, 2026, time.March),
+		tx("coffee", "main", -6, 2026, time.April),
+		tx("roof", "main", -9000, 2026, time.March),
+		tx("bike", "partner", -7000, 2026, time.April),
+		tx("old", "main", -500, 2025, time.December),
+	}
+	memory := func(title, kind string, chosen bool, ids ...string) RoadmapMemory {
+		return RoadmapMemory{Memory: models.Memory{Title: title, Kind: kind, TransactionIDs: ids}, Chosen: chosen, Total: -100}
+	}
+	memories := []RoadmapMemory{
+		memory("Japan", "trip", false, "flights", "coffee"),
+		memory("Roof", "home", true, "roof"),
+		memory("Partner's bike", "purchase", false, "bike"),
+		memory("Before the history", "other", false, "old"),
+	}
+	history := []MonthBalance{
+		{Month: month(2026, time.March)},
+		{Month: month(2026, time.April)},
+	}
+
+	markers := roadmapMarkers(history, memories, []models.Account{roadmapAccount("main", 0)}, transactions)
+
+	require.Len(t, markers, 1, "only March has a memory: the bike is in an account not counted, and the oldest is before the history")
+	require.Len(t, markers[0], 2, "Japan goes where its flights did, alongside the roof")
+	assert.Equal(t, "Japan (Trip) -$100.00", markers[0][0].Note())
+	assert.Equal(t, "Roof (Home) -$100.00, left out of pace", markers[0][1].Note())
+}
