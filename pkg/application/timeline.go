@@ -112,6 +112,10 @@ type TimelineEntry struct {
 	// Reason explains why a suggestion was made.
 	Reason string
 
+	// Planned is what a memory planned ahead was meant to cost, to judge
+	// what it came to against; zero for one that was not planned.
+	Planned float64
+
 	// Merchant names who a single purchase was from, when the bank feed knows,
 	// so everything from them can be hidden at once.
 	Merchant string
@@ -162,6 +166,10 @@ func (e TimelineEntry) Date() time.Time {
 	return e.End
 }
 
+// PlanGap is how far what a planned memory came to runs over its plan;
+// negative is under.
+func (e TimelineEntry) PlanGap() float64 { return roundCents(e.Total - e.Planned) }
+
 // Span words the dates an entry covers as briefly as it can.
 func (e TimelineEntry) Span() string {
 	switch {
@@ -210,6 +218,11 @@ type Timeline struct {
 
 	// Threshold is what a purchase had to cost to be notable in this window.
 	Threshold float64
+
+	// Plans are the memories planned ahead with nothing in them yet,
+	// soonest first, whatever the window: what is to come, and what has
+	// come and is waiting for its purchases.
+	Plans []models.Memory
 }
 
 // MemoryTotal is what the window's memories cost between them.
@@ -669,6 +682,18 @@ func BuildTimeline(transactions []models.Transaction, memories []models.Memory, 
 				txs = append(txs, tx)
 			}
 		}
+		// A plan with nothing in it yet is listed apart, as what is to come,
+		// but can be added to like any memory, to link what it turned out
+		// to be.
+		if len(txs) == 0 && memory.Planned() {
+			timeline.Plans = append(timeline.Plans, memory)
+			timeline.MemoryOptions = append(timeline.MemoryOptions, TimelineMemoryOption{
+				Id:    memory.Id,
+				Label: memory.Title + " · planned " + memory.PlannedFor.Format("Jan 2006"),
+				end:   memory.PlannedFor,
+			})
+			continue
+		}
 		// A memory whose transactions have all gone, after the synced data was
 		// cleared, has nothing to show and no date to sit at.
 		if len(txs) == 0 {
@@ -677,13 +702,14 @@ func BuildTimeline(transactions []models.Transaction, memories []models.Memory, 
 
 		kind := models.MemoryKindByKey(memory.Kind)
 		entry := TimelineEntry{
-			Type:   TimelineMemory,
-			Key:    memory.Id,
-			Title:  memory.Title,
-			Note:   memory.Note,
-			Kind:   kind,
-			Icon:   kind.Icon,
-			Accent: kind.Accent,
+			Type:    TimelineMemory,
+			Key:     memory.Id,
+			Title:   memory.Title,
+			Note:    memory.Note,
+			Kind:    kind,
+			Icon:    kind.Icon,
+			Accent:  kind.Accent,
+			Planned: memory.PlannedAmount,
 		}
 		entry.addRows(txs)
 		entry.Start = entry.Rows[len(entry.Rows)-1].Date.In(location)
@@ -698,6 +724,7 @@ func BuildTimeline(transactions []models.Transaction, memories []models.Memory, 
 			end:   entry.End,
 		})
 	}
+	slices.SortFunc(timeline.Plans, func(a, b models.Memory) int { return a.PlannedFor.Compare(b.PlannedFor) })
 	sort.SliceStable(timeline.MemoryOptions, func(i, j int) bool {
 		return timeline.MemoryOptions[i].end.After(timeline.MemoryOptions[j].end)
 	})
@@ -946,6 +973,18 @@ type TimelineData struct {
 	Period  TimelinePeriod
 	Periods []TimelinePeriod
 	Kinds   []models.MemoryKind
+}
+
+// Passed reports whether a plan's month has gone by, leaving it waiting for
+// the purchases it turned out to be.
+func (d TimelineData) Passed(plan models.Memory) bool {
+	now := clock.Now().UTC()
+	return plan.PlannedFor.Before(time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC))
+}
+
+// Return is the page's own address, for a memory's page to come back to.
+func (d TimelineData) Return() string {
+	return fmt.Sprintf("/timeline?period=%s&view=%s", d.Period.Key, d.View)
 }
 
 // State carries the current view and period through every action on the page,

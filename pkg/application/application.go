@@ -20,6 +20,7 @@ import (
 
 	"github.com/TheQueenIsDead/budge/pkg/clock"
 	"github.com/TheQueenIsDead/budge/pkg/database"
+	"github.com/TheQueenIsDead/budge/pkg/database/models"
 	"github.com/TheQueenIsDead/budge/pkg/integrations"
 	"github.com/TheQueenIsDead/budge/pkg/telemetry"
 	"github.com/TheQueenIsDead/budge/web"
@@ -115,6 +116,9 @@ func templateFuncs() template.FuncMap {
 		// is "Cup hot". A picker of icons names each in its tooltip and to a
 		// screen reader, where the class name means nothing.
 		"iconName": iconName,
+		// memoryKind looks up a memory's kind for its icon and colour, for a
+		// list of memories as they are stored.
+		"memoryKind": models.MemoryKindByKey,
 		// list builds a slice of its arguments, so a template can hand a
 		// component a list written out where it is used, such as a select's
 		// options or a segmented control's links.

@@ -47,6 +47,44 @@
          view and period along, so the page comes back as it was left. -->
     <div class="b-tl-feed" hx-target="#main" hx-swap="innerHTML show:none" hx-vals='{{ .State }}'>
 
+        {{ if ne .View "hidden" }}
+            <!-- Plans: memories still to come, and those whose month has
+                 passed with nothing linked yet. Each opens on the memory's
+                 page, to change it or tick what it turned out to be. -->
+            <div class="b-tx-day">
+                <span>Plans</span>
+                <a class="small" href="/memories/plan?return={{ .Return }}"
+                   hx-boost="true" hx-params="none" hx-swap="innerHTML show:window:top">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>Plan something
+                </a>
+            </div>
+            {{ if .Plans }}
+            <div class="b-tl-list mb-3">
+                {{ range .Plans }}
+                {{ $kind := memoryKind .Kind }}
+                <div class="b-tl-item b-tl-memory b-tl-plan b-accent-{{ $kind.Accent }}">
+                    <a class="b-tl-row b-tl-open" href="/memories/{{ .Id }}/edit?return={{ $.Return }}"
+                       hx-boost="true" hx-params="none" hx-swap="innerHTML show:window:top" title="Open “{{ .Title }}”">
+                        <span class="b-chip"><i class="bi {{ $kind.Icon }}"></i></span>
+                        <div class="b-tx-body">
+                            <div class="b-tx-name">{{ .Title }}</div>
+                            <div class="b-tx-meta">
+                                <span class="b-tl-kind">{{ $kind.Label }}</span>
+                                <span>{{ .PlannedFor.Format "Jan 2006" }}</span>
+                                {{ if $.Passed . }}<span class="text-danger">waiting for its purchases</span>{{ end }}
+                            </div>
+                        </div>
+                        <div class="b-tx-amount">{{ .PlannedAmount | fmtCurrency }}</div>
+                        <i class="bi bi-chevron-right text-muted"></i>
+                    </a>
+                </div>
+                {{ end }}
+            </div>
+            {{ else }}
+            <p class="small text-body-secondary mb-3">Nothing planned. Plan a trip, a goal or a repair to see it on your roadmap.</p>
+            {{ end }}
+        {{ end }}
+
         {{ if eq .View "hidden" }}
 
             {{ if .Dismissed }}
@@ -116,6 +154,12 @@
                                         <div class="b-tx-meta">
                                             <span class="b-tl-kind">{{ .Kind.Label }}</span>
                                             <span>{{ .Span }}</span>
+                                            {{ if .Planned }}
+                                                {{ $gap := .PlanGap }}
+                                                <span class="{{ if gt $gap 0.0 }}text-danger{{ else }}text-success{{ end }}">
+                                                    planned {{ .Planned | fmtCurrency }}{{ if gt $gap 0.0 }}, {{ $gap | fmtCurrency }} over{{ else if lt $gap 0.0 }}, {{ $gap | fmtCurrencyAbs }} under{{ end }}
+                                                </span>
+                                            {{ end }}
                                         </div>
                                     </div>
                                     <div class="b-tx-amount">{{ .Total | fmtCurrency }}</div>

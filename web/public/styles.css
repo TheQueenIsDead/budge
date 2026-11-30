@@ -1458,6 +1458,13 @@ a.b-acct:focus-visible,
     background: var(--b-surface-2);
 }
 
+/* A plan has not happened yet, so it is outlined, dashed, in its kind's
+   colour, as a suggestion is, keeping the rail of the memory it will be. */
+.b-tl-plan {
+    border-style: dashed;
+    border-color: var(--accent);
+}
+
 .b-tl-outlier {
     border-color: var(--b-negative);
     box-shadow: 0 0 0 1px var(--b-negative-soft), var(--b-shadow);

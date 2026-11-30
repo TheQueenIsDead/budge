@@ -41,10 +41,11 @@ func (app *Application) memoryIndex(ctx context.Context) (map[string]models.Memo
 		for _, id := range memory.TransactionIDs {
 			held[id] = memory
 		}
-		options = append(options, TransactionMemoryOption{
-			Id:    memory.Id,
-			Label: memory.Title + " · " + models.MemoryKindByKey(memory.Kind).Label,
-		})
+		label := memory.Title + " · " + models.MemoryKindByKey(memory.Kind).Label
+		if memory.Planned() && len(memory.TransactionIDs) == 0 {
+			label = memory.Title + " · planned " + memory.PlannedFor.Format("Jan 2006")
+		}
+		options = append(options, TransactionMemoryOption{Id: memory.Id, Label: label})
 	}
 	return held, options, nil
 }

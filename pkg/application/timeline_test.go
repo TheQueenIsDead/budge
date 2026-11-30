@@ -2,11 +2,15 @@ package application
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata"
 
+	"github.com/TheQueenIsDead/budge/pkg/clock"
 	"github.com/TheQueenIsDead/budge/pkg/database/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -801,4 +805,48 @@ func TestRenderTimelineMemoryLinksToItsPage(t *testing.T) {
 	assert.NotContains(t, page, `hx-delete="/timeline/memories/engaged"`, "deleting is on the memory's page too")
 	assert.NotContains(t, page, `href="/transactions?from=`, "nor a way out to the transactions")
 	assert.NotContains(t, page, "b-tl-actions", "a card with nothing to do holds no empty bar")
+}
+
+func TestTimelineListsPlansApartAndOffersThemToAddTo(t *testing.T) {
+	march := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
+	txs := append(ordinaryYear(), purchase("flights", "Air NZ", 1400, time.March, 1), purchase("hotel", "Hotel", 900, time.March, 10))
+	memories := []models.Memory{
+		{Id: "car", Title: "Car", Kind: "goal", PlannedFor: march.AddDate(1, 0, 0), PlannedAmount: 15000},
+		{Id: "rego", Title: "Rego", Kind: "other", PlannedFor: march, PlannedAmount: 300},
+		{Id: "japan", Title: "Japan", Kind: "trip", PlannedFor: march, PlannedAmount: 2000, TransactionIDs: []string{"flights", "hotel"}},
+	}
+
+	timeline := BuildTimeline(txs, memories, models.TimelinePreferences{}, timelineStart, timelineEnd)
+
+	require.Len(t, timeline.Plans, 2, "the plans with nothing in them yet")
+	assert.Equal(t, "Rego", timeline.Plans[0].Title, "soonest first")
+	assert.Equal(t, "Car", timeline.Plans[1].Title)
+
+	var labels []string
+	for _, option := range timeline.MemoryOptions {
+		labels = append(labels, option.Label)
+	}
+	assert.Contains(t, labels, "Car · planned Mar 2027", "a plan can be added to, to link what it turned out to be")
+
+	require.Len(t, timeline.Memories, 1, "a plan with purchases in it is a memory")
+	japan := timeline.Memories[0]
+	assert.Equal(t, 2000.0, japan.Planned)
+	assert.Equal(t, 300.0, japan.PlanGap(), "it came to 2300 against 2000 planned")
+}
+
+func TestTimelinePageShowsPlansAndWhatIsWaitingForPurchases(t *testing.T) {
+	app := newTestApp(t)
+	now := clock.Now().UTC()
+	thisMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, app.store.SaveMemory(t.Context(), models.Memory{Id: "car", Title: "New car", Kind: "goal", PlannedFor: thisMonth.AddDate(0, 6, 0), PlannedAmount: 15000}))
+	require.NoError(t, app.store.SaveMemory(t.Context(), models.Memory{Id: "rego", Title: "Rego", Kind: "other", PlannedFor: thisMonth.AddDate(0, -2, 0), PlannedAmount: 300}))
+
+	rec := httptest.NewRecorder()
+	require.NoError(t, app.Timeline(app.http.NewContext(httptest.NewRequest(http.MethodGet, "/timeline", nil), rec)))
+	page := rec.Body.String()
+
+	assert.Contains(t, page, "Plan something")
+	assert.Contains(t, page, `href="/memories/car/edit?return=`)
+	assert.Contains(t, page, "$15,000.00")
+	assert.Equal(t, 1, strings.Count(page, "waiting for its purchases"), "only the plan whose month has passed")
 }
