@@ -239,6 +239,69 @@ func (s *Store) CreateNotification(ctx context.Context, notification models.Noti
 	return s.pruneNotifications(ctx)
 }
 
+// RaiseNotification records a failure that may already be open: one in the
+// same group, not yet resolved, takes the failure as another occurrence, and
+// anything else starts a group of its own. Finding the open group and folding
+// into it happen in one transaction, so two failures landing together cannot
+// both miss it and start a group each.
+func (s *Store) RaiseNotification(ctx context.Context, notification models.Notification) error {
+	err := update(ctx, s.db, bucketOf[models.Notification](), func(tx *bolt.Tx) error {
+		b := tx.Bucket(buckets.NotificationBucket)
+
+		var open *models.Notification
+		err := b.ForEach(func(_, v []byte) error {
+			var stored models.Notification
+			if err := json.Unmarshal(v, &stored); err != nil {
+				return err
+			}
+			if stored.Open() && stored.Group == notification.Group {
+				open = &stored
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+
+		if open != nil {
+			open.Recur(notification)
+			return putAll(tx, []models.Notification{*open})
+		}
+
+		notification.Count = 1
+		notification.LastAt = notification.CreatedAt
+		notification.Occurrences = []models.NotificationOccurrence{{At: notification.CreatedAt, Message: notification.Message}}
+		return putAll(tx, []models.Notification{notification})
+	})
+	if err != nil {
+		return err
+	}
+	return s.pruneNotifications(ctx)
+}
+
+// ResolveNotifications marks resolved, at the given time, the open groups that
+// which picks out. One already resolved keeps the time it recovered.
+func (s *Store) ResolveNotifications(ctx context.Context, at time.Time, which func(models.Notification) bool) error {
+	return update(ctx, s.db, bucketOf[models.Notification](), func(tx *bolt.Tx) error {
+		var closing []models.Notification
+		err := tx.Bucket(buckets.NotificationBucket).ForEach(func(_, v []byte) error {
+			var stored models.Notification
+			if err := json.Unmarshal(v, &stored); err != nil {
+				return err
+			}
+			if stored.Open() && which(stored) {
+				stored.ResolvedAt = at
+				closing = append(closing, stored)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return putAll(tx, closing)
+	})
+}
+
 func (s *Store) MarkNotificationsRead(ctx context.Context, at time.Time) error {
 	notifications, err := Read[models.Notification](ctx, s.db)
 	if err != nil {
@@ -283,7 +346,9 @@ func (s *Store) pruneNotifications(ctx context.Context) error {
 	}
 
 	sort.Slice(notifications, func(i, j int) bool {
-		return notifications[i].CreatedAt.After(notifications[j].CreatedAt)
+		// By when each last happened, not when it began, so a group still
+		// failing is not dropped for having started long ago.
+		return notifications[i].Latest().After(notifications[j].Latest())
 	})
 	for _, notification := range notifications[notificationRetention:] {
 		if err := Delete[models.Notification](ctx, s.db, notification.Key()); err != nil {
