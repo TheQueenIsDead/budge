@@ -182,6 +182,11 @@ func Seed(ctx context.Context, store *database.Store, now time.Time) error {
 	}); err != nil {
 		return err
 	}
+	if err := store.SaveRoadmapSettings(ctx, models.RoadmapSettings{
+		Accounts: []string{EverydayAccount, SavingsAccount}, GrowthRate: models.DefaultRoadmapGrowthRate,
+	}); err != nil {
+		return err
+	}
 
 	return store.CreateAsset(ctx, models.Asset{
 		Id:            House,

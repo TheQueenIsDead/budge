@@ -1,0 +1,186 @@
+{{ define "roadmap" }}
+
+    {{ template "pageHead" (dict "Title" "Roadmap" "Sub" "Where your money has been, and where it's heading.") }}
+
+    {{ if .Chosen }}
+    {{ with .Roadmap }}
+    <!-- Where things stand, and where each pace leads by the end of the chart. -->
+    <div class="row g-2 g-md-3 mb-3" id="roadmap-overview">
+        <div class="col-6 col-lg-3">
+            {{ template "stat" (dict "Label" "Today" "Icon" "bi-wallet2" "Accent" "slate"
+                "Value" (fmtCurrency .Now) "Note" $.ChosenNote) }}
+        </div>
+        <div class="col-6 col-lg-3">
+            {{ if .HasTrend }}
+                {{ $tone := "" }}
+                {{ if gt .TrendMonthly 0.0 }}{{ $tone = "text-success" }}{{ else if lt .TrendMonthly 0.0 }}{{ $tone = "text-danger" }}{{ end }}
+                {{ template "stat" (dict "Label" "Saving a month" "Icon" "bi-graph-up" "Accent" "sage"
+                    "Value" (fmtCurrency .TrendMonthly) "Tone" $tone
+                    "Note" (printf "average over the last %d months" .TrendMonths)) }}
+            {{ else }}
+                {{ template "stat" (dict "Label" "Saving a month" "Icon" "bi-graph-up" "Accent" "sage"
+                    "Value" "—" "Note" .Note) }}
+            {{ end }}
+        </div>
+        <div class="col-6 col-lg-3">
+            {{ if .HasPlan }}
+                {{ $note := "left after budget targets" }}{{ if eq .Plan.Source "goal" }}{{ $note = "your savings goal" }}{{ end }}
+                {{ template "stat" (dict "Label" "Plan a month" "Icon" "bi-bullseye" "Accent" "plum"
+                    "Value" (fmtCurrency .PlanMonthly) "Note" $note) }}
+            {{ else }}
+                {{ template "stat" (dict "Label" "Plan a month" "Icon" "bi-bullseye" "Accent" "plum"
+                    "Value" "—" "Note" "set up your budget to plan" "Href" "/budget") }}
+            {{ end }}
+        </div>
+        <div class="col-6 col-lg-3">
+            {{ if and .HasTrend .HasPlan }}
+                {{ $tone := "text-success" }}{{ $note := "a month ahead" }}
+                {{ if lt .Gap 0.0 }}{{ $tone = "text-danger" }}{{ $note = "a month behind" }}{{ end }}
+                {{ template "stat" (dict "Label" "Against plan" "Icon" "bi-arrow-left-right" "Accent" "clay"
+                    "Value" (fmtCurrencyAbs .Gap) "Tone" $tone "Note" $note) }}
+            {{ else }}
+                {{ template "stat" (dict "Label" "Against plan" "Icon" "bi-arrow-left-right" "Accent" "clay"
+                    "Value" "—" "Note" "needs a trend and a plan") }}
+            {{ end }}
+        </div>
+    </div>
+    {{ end }}
+
+    <div class="b-card b-card-pad mb-3 b-accent-slate">
+        <div class="b-card-head flex-wrap">
+            {{ template "cardTitle" (dict "Title" "Projection"
+                "Sub" (printf "Month end balances since %s, and on to %s" (.Since.Format "Jan 2006") (.Ahead.Format "Jan 2006"))) }}
+            <div class="b-segment" hx-boost="true" hx-target="#main">
+                {{- range .YearsShown }}
+                {{ template "segment.item" (dict "Href" (printf "?years=%d" .) "Label" (printf "%dy" .) "Active" (eq . $.Years)) }}
+                {{- end }}
+            </div>
+        </div>
+        <div class="b-chart b-chart-tall">
+            <canvas id="roadmap-chart"></canvas>
+        </div>
+        {{ if or .Roadmap.HasTrend .Roadmap.HasPlan }}
+        <div class="row g-2 mt-1 small text-body-secondary">
+            {{ if .Roadmap.HasTrend }}
+            <div class="col-sm-6">At your recent pace: <strong class="text-body">{{ fmtCurrency .Roadmap.TrendEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
+            {{ end }}
+            {{ if .Roadmap.HasPlan }}
+            <div class="col-sm-6">On plan, growing {{ printf "%g" .GrowthRate }}% a year: <strong class="text-body">{{ fmtCurrency .Roadmap.PlanEnd }}</strong> by {{ .Ahead.Format "Jan 2006" }}</div>
+            {{ end }}
+        </div>
+        {{ end }}
+    </div>
+    {{ else }}
+    <div class="b-card b-card-pad mb-3">
+        {{ template "empty" (dict "Icon" "bi-signpost-split" "Title" "Choose what counts"
+            "Text" "Tick the accounts that count as your money below, and the roadmap will chart where they're heading.") }}
+    </div>
+    {{ end }}
+
+    <!-- What counts: opt in one account at a time, so funds kept aside for
+         retirement can be left off. -->
+    <form class="b-card b-card-pad mb-3" id="roadmap-settings"
+          hx-post="/roadmap/settings" hx-target="#main">
+        <input type="hidden" name="years" value="{{ .Years }}">
+        {{ template "cardHead" (dict "Title" "What counts" "Sub" "The accounts added up as your money, and the growth to assume on the plan." "Chip" "bi-sliders" "Accent" "slate") }}
+        {{ if .Accounts }}
+        <div class="row g-2 mb-3">
+            {{ range .Accounts }}
+            <div class="col-md-6">
+                <label class="d-flex align-items-center gap-2 border rounded px-3 py-2 h-100" for="roadmap-{{ .Id }}">
+                    <input class="form-check-input mt-0 flex-shrink-0" type="checkbox" name="accounts" value="{{ .Id }}" id="roadmap-{{ .Id }}"
+                           {{ if .Chosen }}checked{{ end }}>
+                    {{ with .Connection.Logo }}<img class="rounded-circle account-logo" width="16" height="16" src="{{ . }}" alt="">{{ end }}
+                    <span class="min-width-0 flex-grow-1">
+                        <span class="d-block text-truncate fw-semibold">{{ .Name }}</span>
+                        <span class="d-block text-truncate small text-body-secondary">{{ .Connection.Name }}{{ with .FormattedAccount }} · {{ . }}{{ end }}</span>
+                    </span>
+                    <span class="flex-shrink-0 small">{{ fmtCurrency .Balance.Current }}</span>
+                </label>
+            </div>
+            {{ end }}
+        </div>
+        {{ else }}
+            {{ template "empty" (dict "Icon" "bi-bank" "Title" "No accounts yet"
+                "Text" "Sync with Akahu from settings to bring your accounts in.") }}
+        {{ end }}
+        <div class="d-flex align-items-end justify-content-between gap-3 flex-wrap">
+            <div>
+                <label class="b-field-label" for="roadmap-growth">Growth, % a year</label>
+                <input type="number" class="form-control form-control-sm" id="roadmap-growth" name="growth_rate"
+                       step="0.1" min="-20" max="20" inputmode="decimal" value="{{ printf "%g" .GrowthRate }}">
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Save</button>
+        </div>
+    </form>
+
+    {{ if .Chosen }}
+    <script nonce="{{ nonce }}">
+        window.budge.afterSwap(function () {
+            const canvas = document.getElementById("roadmap-chart");
+            if (!canvas || typeof Chart === "undefined") {
+                return;
+            }
+            Chart.getChart(canvas)?.destroy();
+
+            const ink = window.budge.ink;
+            const points = {{ .Labels }}.length > 36 ? 0 : 3;
+            // The history is solid; both projections are dashed, as estimates,
+            // and set apart by colour.
+            const line = (label, data, colour, dashed) => ({
+                label: label,
+                data: data,
+                borderColor: colour,
+                backgroundColor: colour,
+                borderWidth: 2,
+                borderDash: dashed ? [6, 4] : [],
+                pointRadius: dashed ? 0 : points,
+                pointHoverRadius: 4,
+                spanGaps: false
+            });
+            const datasets = [line("Actual", {{ .History }}, window.budge.primary, false)];
+            {{ if .Roadmap.HasTrend }}datasets.push(line("Recent pace", {{ .Trend }}, window.budge.colour("sage"), true));{{ end }}
+            {{ if .Roadmap.HasPlan }}datasets.push(line("Plan", {{ .Plan }}, window.budge.colour("plum"), true));{{ end }}
+
+            new Chart(canvas, {
+                type: "line",
+                data: {labels: {{ .Labels }}, datasets: datasets},
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: {mode: "index", intersect: false},
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            border: {display: false},
+                            grid: {color: window.budge.grid},
+                            ticks: {color: ink, callback: v => "$" + v.toLocaleString()}
+                        },
+                        x: {
+                            border: {display: false},
+                            grid: {display: false},
+                            ticks: {color: ink, maxRotation: 0, autoSkipPadding: 8}
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: datasets.length > 1,
+                            align: "end",
+                            labels: {color: ink, boxWidth: 24, boxHeight: 0}
+                        },
+                        tooltip: {
+                            filter: item => item.parsed.y !== null,
+                            callbacks: {
+                                label: ctx => ctx.dataset.label + " $" +
+                                    ctx.parsed.y.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+    {{ end }}
+
+{{ end }}

@@ -23,6 +23,7 @@ func TestPagesLoadClean(t *testing.T) {
 		{"recurring", "/insights?view=recurring", 0},
 		{"budget", "/budget", 1},
 		{"income", "/budget/income", 0},
+		{"roadmap", "/roadmap", 1},
 		{"transactions", "/transactions", 1},
 		{"timeline", "/timeline", 0},
 		{"portfolio", "/portfolio", 0},

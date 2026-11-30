@@ -1,9 +1,17 @@
 package application
 
 import (
+	"context"
+	"fmt"
+	"math"
+	"net/http"
+	"slices"
+	"strconv"
 	"time"
 
+	"github.com/TheQueenIsDead/budge/pkg/clock"
 	"github.com/TheQueenIsDead/budge/pkg/database/models"
+	"github.com/labstack/echo/v5"
 )
 
 const (
@@ -168,4 +176,171 @@ func roadmapHistory(accounts []models.Account, transactions []models.Transaction
 		months = append(months, MonthBalance{Month: month, Balance: roundCents(total)})
 	}
 	return months
+}
+
+// roadmapYears are the spans ahead the roadmap can look, the first the default.
+var roadmapYears = []int{5, 1, 3, 10}
+
+// RoadmapAccount is an account on the roadmap's list, ticked when it counts.
+type RoadmapAccount struct {
+	models.Account
+	Chosen bool
+}
+
+// RoadmapData is the view-model rendered by GET /roadmap. The chart's series
+// run over Labels together, each null where it has nothing to show, so the
+// history and both projections meet at the month in progress.
+type RoadmapData struct {
+	Roadmap    Roadmap
+	Accounts   []RoadmapAccount
+	Chosen     int
+	GrowthRate float64
+	Years      int
+	YearsShown []int
+
+	Labels  []string
+	History []*float64
+	Trend   []*float64
+	Plan    []*float64
+}
+
+// Since is the month the history starts.
+func (d RoadmapData) Since() time.Time { return d.Roadmap.History[0].Month }
+
+// ChosenNote says how many accounts are added up.
+func (d RoadmapData) ChosenNote() string {
+	if d.Chosen == 1 {
+		return "in 1 account"
+	}
+	return fmt.Sprintf("across %d accounts", d.Chosen)
+}
+
+// Ahead is when the projections end.
+func (d RoadmapData) Ahead() time.Time {
+	return d.Roadmap.History[len(d.Roadmap.History)-1].Month.AddDate(d.Years, 0, 0)
+}
+
+// Roadmap renders the chosen accounts' history and where they are heading.
+func (app *Application) Roadmap(c *echo.Context) error {
+	return app.renderRoadmap(c)
+}
+
+// RoadmapSaveSettings saves which accounts count and the growth to assume,
+// then renders the roadmap with them. A growth rate that is not a number
+// keeps the one saved, and one out of reason is brought back within it.
+func (app *Application) RoadmapSaveSettings(c *echo.Context) error {
+	ctx := c.Request().Context()
+	form, err := c.FormValues()
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "could not read the form")
+	}
+	settings, err := app.store.GetRoadmapSettings(ctx)
+	if err != nil {
+		return err
+	}
+	settings.Accounts = uniqueValues(form["accounts"])
+	if rate, err := strconv.ParseFloat(form.Get("growth_rate"), 64); err == nil {
+		settings.GrowthRate = math.Max(-roadmapMaxGrowth, math.Min(rate, roadmapMaxGrowth))
+	}
+	if err := app.store.SaveRoadmapSettings(ctx, settings); err != nil {
+		return err
+	}
+	return app.renderRoadmap(c)
+}
+
+// roadmapMaxGrowth bounds the yearly growth rate: a slipped digit compounded
+// over ten years charts nonsense.
+const roadmapMaxGrowth = 20.0
+
+func (app *Application) renderRoadmap(c *echo.Context) error {
+	ctx := c.Request().Context()
+	settings, err := app.store.GetRoadmapSettings(ctx)
+	if err != nil {
+		return err
+	}
+	accounts, err := app.store.ReadAccounts(ctx)
+	if err != nil {
+		return err
+	}
+
+	data := RoadmapData{GrowthRate: settings.GrowthRate, Years: roadmapYears[0], YearsShown: slices.Sorted(slices.Values(roadmapYears))}
+	if years, err := strconv.Atoi(c.FormValue("years")); err == nil && slices.Contains(roadmapYears, years) {
+		data.Years = years
+	}
+
+	var chosen []models.Account
+	for _, account := range accounts {
+		pick := slices.Contains(settings.Accounts, account.Id)
+		data.Accounts = append(data.Accounts, RoadmapAccount{Account: account, Chosen: pick})
+		if pick {
+			chosen = append(chosen, account)
+		}
+	}
+	data.Chosen = len(chosen)
+	if data.Chosen == 0 {
+		return c.Render(http.StatusOK, "roadmap", data)
+	}
+
+	transactions, err := app.store.ReadTransactions(ctx)
+	if err != nil {
+		return err
+	}
+	plan, err := app.roadmapPlan(ctx)
+	if err != nil {
+		return err
+	}
+	data.Roadmap = BuildRoadmap(chosen, transactions, plan, settings.GrowthRate, data.Years*12, clock.Now())
+	data.chart()
+	return c.Render(http.StatusOK, "roadmap", data)
+}
+
+// roadmapPlan is what the budget says will be saved: the savings goal when
+// one is set, as the saving aimed for, otherwise what take-home pay leaves
+// once the targets are met.
+func (app *Application) roadmapPlan(ctx context.Context) (RoadmapPlan, error) {
+	cards, err := app.buildBudgetCards(ctx)
+	if err != nil {
+		return RoadmapPlan{}, err
+	}
+	switch {
+	case cards.SavingsGoalWeekly > 0:
+		return RoadmapPlan{Weekly: cards.SavingsGoalWeekly, Source: RoadmapPlanGoal}, nil
+	case cards.HasSalary:
+		return RoadmapPlan{Weekly: cards.WeeklySavings, Source: RoadmapPlanBudget}, nil
+	}
+	return RoadmapPlan{}, nil
+}
+
+// chart lays the history and projections out over one run of months.
+func (d *RoadmapData) chart() {
+	r := d.Roadmap
+	last := len(r.History) - 1
+	point := func(v float64) *float64 { return &v }
+	for i, m := range r.History {
+		d.Labels = append(d.Labels, m.Month.Format("Jan 2006"))
+		d.History = append(d.History, point(m.Balance))
+		d.Trend = append(d.Trend, nil)
+		d.Plan = append(d.Plan, nil)
+		if i == last {
+			if r.HasTrend() {
+				d.Trend[i] = point(m.Balance)
+			}
+			if r.HasPlan() {
+				d.Plan[i] = point(m.Balance)
+			}
+		}
+	}
+	ahead := max(len(r.Trend), len(r.Projected))
+	for i := range ahead {
+		d.Labels = append(d.Labels, r.History[last].Month.AddDate(0, i+1, 0).Format("Jan 2006"))
+		d.History = append(d.History, nil)
+		d.Trend = append(d.Trend, nil)
+		d.Plan = append(d.Plan, nil)
+		if i < len(r.Trend) {
+			d.Trend[len(d.Trend)-1] = point(r.Trend[i].Balance)
+		}
+		if i < len(r.Projected) {
+			d.Plan[len(d.Plan)-1] = point(r.Projected[i].Balance)
+		}
+	}
 }

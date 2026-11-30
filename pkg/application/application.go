@@ -350,6 +350,9 @@ func NewApplication(store *database.Store, integrations *integrations.Integratio
 	app.http.DELETE("/portfolio/assets/:id/valuations/:valuationId", app.AssetDeleteValuation)
 
 	// Budget
+	app.http.GET("/roadmap", app.Roadmap)
+	app.http.POST("/roadmap/settings", app.RoadmapSaveSettings)
+
 	app.http.GET("/budget", app.Budget)
 	app.http.GET("/budget/income", app.BudgetIncome)
 	// The targets now live on the budget page itself.
