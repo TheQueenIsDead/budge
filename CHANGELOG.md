@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.24.0](https://github.com/TheQueenIsDead/budge/compare/v1.23.2...v1.24.0) (2026-12-01)
+
+
+### Features
+
+* **budget:** show the savings outlook, plan against what is being saved ([e9c85e3](https://github.com/TheQueenIsDead/budge/commit/e9c85e37217ffed15b06920f3a7c17d401d812ed))
+* **dashboard:** bring insights onto the dashboard, in a panel of its own ([9baa23a](https://github.com/TheQueenIsDead/budge/commit/9baa23a96de1209d330e3cce7daec38a686363a8))
+* **memories:** plan, edit and link plans on the memory page ([8e9b15a](https://github.com/TheQueenIsDead/budge/commit/8e9b15a9961552dea0e1744448cfa85ba0336d90))
+* **nav:** drop Insights from the nav, and give its tab to the roadmap ([d51d569](https://github.com/TheQueenIsDead/budge/commit/d51d5699c80a6341a78b30a271c7a00c4808f3cc))
+* **nav:** make the roadmap a view of the budget, and give the timeline a tab ([18ad189](https://github.com/TheQueenIsDead/budge/commit/18ad18909a107d36637e0a9d62efffaa6fe6d1b1))
+* **notifications:** fold repeated failures into one group in the store ([7c58f9d](https://github.com/TheQueenIsDead/budge/commit/7c58f9d592c715a0434d970b4c0a464a16c50d44))
+* **notifications:** group scheduled job failures and resolve them on success ([6c00a96](https://github.com/TheQueenIsDead/budge/commit/6c00a967d197f1ccd6bfd9961b8f8b1b45fde1c7))
+* **notifications:** show grouped failures and recoveries on the page ([93ff3c0](https://github.com/TheQueenIsDead/budge/commit/93ff3c0fa86ccf22c3e9bec35f3dcf66166e79a6))
+* **roadmap:** chart where our money is heading against where the budget plans ([cfd2106](https://github.com/TheQueenIsDead/budge/commit/cfd21068533edae9999405c15bd4365fe278f873))
+* **roadmap:** keep which accounts count as our money, and the growth to assume ([7584041](https://github.com/TheQueenIsDead/budge/commit/758404160b050caa92dcd1fab7308373b77cb40e))
+* **roadmap:** leave every memory out of the pace, with a switch per kind ([3eb1f31](https://github.com/TheQueenIsDead/budge/commit/3eb1f31ef0c0be8e06058fe0d1ba391c148f3048))
+* **roadmap:** leave one-offs out of the pace ([5e05a29](https://github.com/TheQueenIsDead/budge/commit/5e05a2976efa4d000300c8384cc4f3c7c10d8df4))
+* **roadmap:** mark memories as one-offs from the roadmap ([ebfc00e](https://github.com/TheQueenIsDead/budge/commit/ebfc00e69b9e7839c7d70c89b61c052daaa1ea82))
+* **roadmap:** mark memories on the chart, saying on hover what they were ([71b8e94](https://github.com/TheQueenIsDead/budge/commit/71b8e94b662e7597e3a8a3894ca42759a5d3749a))
+* **roadmap:** plan goals and one-offs ahead, from the roadmap ([e57eeb8](https://github.com/TheQueenIsDead/budge/commit/e57eeb8674e59b580f2532232471eb0a03093816))
+* **roadmap:** plan without assuming growth ([b41a03b](https://github.com/TheQueenIsDead/budge/commit/b41a03bf5f0318d79e6015952ddbef8f4b97abbf))
+* **roadmap:** project the chosen accounts on their trend and on the budget's plan ([243b407](https://github.com/TheQueenIsDead/budge/commit/243b407452bf2abde623882bfe562f091c85db9c))
+* **roadmap:** take planned memories off the projections from their month ([7693a1d](https://github.com/TheQueenIsDead/budge/commit/7693a1d839607e1650cf1b5852b537abf0221272))
+* **timeline:** list plans, offer them to add to, and judge memories against them ([e472aa4](https://github.com/TheQueenIsDead/budge/commit/e472aa4e9504e25222931d0d9a804cf1d7f32ae7))
+* **transactions:** move the recurring payments to the transactions page ([de00996](https://github.com/TheQueenIsDead/budge/commit/de009965087b07817d12360d02581b9a65f839ce))
+
+
+### Bug Fixes
+
+* **deps:** update dependency chart.js to v4.6.2 ([#162](https://github.com/TheQueenIsDead/budge/issues/162)) ([fcaa75c](https://github.com/TheQueenIsDead/budge/commit/fcaa75c20ce0ce1d304a679e17d0f476cbfd97ba))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.10 ([#164](https://github.com/TheQueenIsDead/budge/issues/164)) ([0580903](https://github.com/TheQueenIsDead/budge/commit/05809031c52c0b979b6e60c8a3a75fa85551ba86))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.11 ([#165](https://github.com/TheQueenIsDead/budge/issues/165)) ([cd52dec](https://github.com/TheQueenIsDead/budge/commit/cd52deca45d2875bd8dd6ee506202d8da5cc0504))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.12 ([#166](https://github.com/TheQueenIsDead/budge/issues/166)) ([44bfac3](https://github.com/TheQueenIsDead/budge/commit/44bfac319389ff98cc1c5d9392264c086bc1d7ea))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.6 ([#153](https://github.com/TheQueenIsDead/budge/issues/153)) ([465e8ee](https://github.com/TheQueenIsDead/budge/commit/465e8ee6794faeeb858c04e4786061834ee72971))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.7 ([#156](https://github.com/TheQueenIsDead/budge/issues/156)) ([736823f](https://github.com/TheQueenIsDead/budge/commit/736823f9792ed55b6736073e2086154371f92111))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.8 ([#159](https://github.com/TheQueenIsDead/budge/issues/159)) ([e586596](https://github.com/TheQueenIsDead/budge/commit/e586596f4c51cf5c3cb8a1ad4e495d2c128695d7))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.9 ([#163](https://github.com/TheQueenIsDead/budge/issues/163)) ([47663c2](https://github.com/TheQueenIsDead/budge/commit/47663c2f595dcc9d3089405aa465bfb8c284ccbf))
+* **deps:** update module github.com/labstack/echo/v5 to v5.4.7 ([#158](https://github.com/TheQueenIsDead/budge/issues/158)) ([5f9c0cc](https://github.com/TheQueenIsDead/budge/commit/5f9c0cc38ffedf499315237241976c5cc2880548))
+* **memories:** never delete a plan when another memory is saved ([2c4169b](https://github.com/TheQueenIsDead/budge/commit/2c4169b96597eb57bd46c409ce9d6cd617d46b8a))
+* **roadmap:** apply what counts as soon as it changes ([d0b26cd](https://github.com/TheQueenIsDead/budge/commit/d0b26cd36bfffd317214db44008ca184b8613b44))
+* **roadmap:** count what can be drawn on an offset home loan ([543d4dd](https://github.com/TheQueenIsDead/budge/commit/543d4ddf36cb8fbbdde55d8291adf417707f1463))
+* **roadmap:** keep the chart drawn after saving or switching spans ([e9c088b](https://github.com/TheQueenIsDead/budge/commit/e9c088b4f8d38a1c58a03dbf2436f8b983c844ec))
+
 ## [1.23.2](https://github.com/TheQueenIsDead/budge/compare/v1.23.1...v1.23.2) (2026-11-21)
 
 
