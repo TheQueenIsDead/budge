@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.24.1](https://github.com/TheQueenIsDead/budge/compare/v1.24.0...v1.24.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update alpinejs to v3.17.6 ([#171](https://github.com/TheQueenIsDead/budge/issues/171)) ([fc5e15b](https://github.com/TheQueenIsDead/budge/commit/fc5e15bd346f015178a21afd3798cec50f36b38b))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.13 ([#172](https://github.com/TheQueenIsDead/budge/issues/172)) ([cbeb2a4](https://github.com/TheQueenIsDead/budge/commit/cbeb2a4956a1c48b2235e08142579d77a5ed69ba))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.1 ([#168](https://github.com/TheQueenIsDead/budge/issues/168)) ([0479e16](https://github.com/TheQueenIsDead/budge/commit/0479e169af66674dec670f08735cfcd14a7b5d6a))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.2 ([#173](https://github.com/TheQueenIsDead/budge/issues/173)) ([46ef74e](https://github.com/TheQueenIsDead/budge/commit/46ef74e07fbc0ff85f9a66e30c421a286f913aae))
+
 ## [1.24.0](https://github.com/TheQueenIsDead/budge/compare/v1.23.2...v1.24.0) (2026-12-01)
 
 
