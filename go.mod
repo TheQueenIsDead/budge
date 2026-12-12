@@ -3,8 +3,8 @@ module github.com/TheQueenIsDead/budge
 go 1.27.5
 
 require (
-	github.com/chromedp/cdproto v0.161.2
-	github.com/chromedp/chromedp v0.24.6
+	github.com/chromedp/cdproto v0.161.4
+	github.com/chromedp/chromedp v0.24.8
 	github.com/dustin/go-humanize v1.1.0
 	github.com/labstack/echo-otel/v5 v5.0.0
 	github.com/labstack/echo/v5 v5.4.7
