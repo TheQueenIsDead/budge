@@ -31,7 +31,7 @@ import (
 
 // chrome is the Chrome the tests drive. Renovate keeps it current.
 // renovate: datasource=docker depName=docker.io/chromedp/headless-shell
-const chrome = "docker.io/chromedp/headless-shell:161.0.8198.0"
+const chrome = "docker.io/chromedp/headless-shell:161.0.8212.0"
 
 var (
 	// image is the budge image under test.
