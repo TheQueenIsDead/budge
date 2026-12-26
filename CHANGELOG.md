@@ -1,5 +1,43 @@
 # Changelog
 
+## [1.24.1](https://github.com/TheQueenIsDead/budge/compare/v1.24.0...v1.24.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update alpinejs to v3.17.6 ([#171](https://github.com/TheQueenIsDead/budge/issues/171)) ([fc5e15b](https://github.com/TheQueenIsDead/budge/commit/fc5e15bd346f015178a21afd3798cec50f36b38b))
+* **deps:** update dependency @fontsource-variable/inter to v5.3.1 ([#185](https://github.com/TheQueenIsDead/budge/issues/185)) ([ee2e992](https://github.com/TheQueenIsDead/budge/commit/ee2e99204ce3c55cd4391d5f881574ef47f37375))
+* **deps:** update dependency @fontsource-variable/inter to v5.3.2 ([#203](https://github.com/TheQueenIsDead/budge/issues/203)) ([0ac7c44](https://github.com/TheQueenIsDead/budge/commit/0ac7c4487cb36aa8f81b6a40188e0982bcdda133))
+* **deps:** update dependency chart.js to v4.6.3 ([#186](https://github.com/TheQueenIsDead/budge/issues/186)) ([275b60e](https://github.com/TheQueenIsDead/budge/commit/275b60e9ef5e625798b38f80692dc31853047dbf))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.13 ([#172](https://github.com/TheQueenIsDead/budge/issues/172)) ([cbeb2a4](https://github.com/TheQueenIsDead/budge/commit/cbeb2a4956a1c48b2235e08142579d77a5ed69ba))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.0 ([#176](https://github.com/TheQueenIsDead/budge/issues/176)) ([d7faf7f](https://github.com/TheQueenIsDead/budge/commit/d7faf7f83703a361436a6e08b809f1210ac8743d))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.1 ([#179](https://github.com/TheQueenIsDead/budge/issues/179)) ([59267ea](https://github.com/TheQueenIsDead/budge/commit/59267ea5319ecc34cff0a5341ae85fdc91547213))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.2 ([#180](https://github.com/TheQueenIsDead/budge/issues/180)) ([63d5a57](https://github.com/TheQueenIsDead/budge/commit/63d5a572046faea6b12837c019d0bf91b8767197))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.3 ([#192](https://github.com/TheQueenIsDead/budge/issues/192)) ([b28f5ee](https://github.com/TheQueenIsDead/budge/commit/b28f5ee1eeb9fad5f140d16cddd437d9e8a7c0e4))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.6 ([#198](https://github.com/TheQueenIsDead/budge/issues/198)) ([c081ae5](https://github.com/TheQueenIsDead/budge/commit/c081ae594b4c4f80becac97420c0266df9bbf3eb))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.7 ([#201](https://github.com/TheQueenIsDead/budge/issues/201)) ([e38fa14](https://github.com/TheQueenIsDead/budge/commit/e38fa1417adf595446c17a0ebb23d7e6f9f11f6b))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.8 ([#205](https://github.com/TheQueenIsDead/budge/issues/205)) ([c4fc44b](https://github.com/TheQueenIsDead/budge/commit/c4fc44b6e1ca835bf7d8a3c55ac5f8741ec79af7))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.9 ([#207](https://github.com/TheQueenIsDead/budge/issues/207)) ([fc100ff](https://github.com/TheQueenIsDead/budge/commit/fc100ff826118e0f07fabe72659d68cbc6ae5fca))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.0 ([#208](https://github.com/TheQueenIsDead/budge/issues/208)) ([bc74e1b](https://github.com/TheQueenIsDead/budge/commit/bc74e1bb20f45e2de983d3fd9e9efee797731ef7))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.1 ([#211](https://github.com/TheQueenIsDead/budge/issues/211)) ([aae45c9](https://github.com/TheQueenIsDead/budge/commit/aae45c9a15f76938e5f8b86696c8fcc74c65cb90))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.2 ([#213](https://github.com/TheQueenIsDead/budge/issues/213)) ([dd9a71b](https://github.com/TheQueenIsDead/budge/commit/dd9a71b2fa8710ef7b6b2b76f497a7007339f945))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.3 ([#215](https://github.com/TheQueenIsDead/budge/issues/215)) ([40f0e28](https://github.com/TheQueenIsDead/budge/commit/40f0e28ad842955036e05a5ea8787a1f895304c5))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.4 ([#217](https://github.com/TheQueenIsDead/budge/issues/217)) ([b4452d1](https://github.com/TheQueenIsDead/budge/commit/b4452d1c4313b61f8dd0c097de65f0d2b3b4a657))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.5 ([#218](https://github.com/TheQueenIsDead/budge/issues/218)) ([b417e01](https://github.com/TheQueenIsDead/budge/commit/b417e014e06d2f0797127fea113d94e3a72f4e61))
+* **deps:** update module github.com/chromedp/cdproto to v0.162.6 ([#219](https://github.com/TheQueenIsDead/budge/issues/219)) ([280e1cf](https://github.com/TheQueenIsDead/budge/commit/280e1cf8e95b21dd2a0a3d3839af76b92b596b6e))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.1 ([#168](https://github.com/TheQueenIsDead/budge/issues/168)) ([0479e16](https://github.com/TheQueenIsDead/budge/commit/0479e169af66674dec670f08735cfcd14a7b5d6a))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.2 ([#173](https://github.com/TheQueenIsDead/budge/issues/173)) ([46ef74e](https://github.com/TheQueenIsDead/budge/commit/46ef74e07fbc0ff85f9a66e30c421a286f913aae))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.3 ([#175](https://github.com/TheQueenIsDead/budge/issues/175)) ([cb341f1](https://github.com/TheQueenIsDead/budge/commit/cb341f1471c401b7d3a3ec27f27b065b32aaec3d))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.4 ([#182](https://github.com/TheQueenIsDead/budge/issues/182)) ([79bf1f2](https://github.com/TheQueenIsDead/budge/commit/79bf1f24cf2311867de7c64e5046f81342d0c341))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.6 ([#184](https://github.com/TheQueenIsDead/budge/issues/184)) ([e1bc75a](https://github.com/TheQueenIsDead/budge/commit/e1bc75a5a4683f06d4662cba035208608f4b1806))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.8 ([#193](https://github.com/TheQueenIsDead/budge/issues/193)) ([640dcb3](https://github.com/TheQueenIsDead/budge/commit/640dcb3b462e042fc88d814d2f7a21401be3c6d6))
+* **deps:** update module github.com/labstack/echo/v5 to v5.5.0 ([#202](https://github.com/TheQueenIsDead/budge/issues/202)) ([caa91ab](https://github.com/TheQueenIsDead/budge/commit/caa91aba31258da8b725749427e3d455636d12b6))
+* **deps:** update module go.etcd.io/bbolt to v1.5.1 ([#187](https://github.com/TheQueenIsDead/budge/issues/187)) ([9ba179f](https://github.com/TheQueenIsDead/budge/commit/9ba179ffdb2c6d3676af1f66b6289325b0216eb4))
+* **deps:** update module golang.org/x/net to v0.64.0 [security] ([#188](https://github.com/TheQueenIsDead/budge/issues/188)) ([6ff5660](https://github.com/TheQueenIsDead/budge/commit/6ff566084b189818e1b30eba756edf319139de5c))
+* **deps:** update module golang.org/x/text to v0.45.0 ([#197](https://github.com/TheQueenIsDead/budge/issues/197)) ([0152e5a](https://github.com/TheQueenIsDead/budge/commit/0152e5abf1572667b98f92b4eab6ec43fe8ee1f4))
+* **deps:** update opentelemetry-go monorepo ([#178](https://github.com/TheQueenIsDead/budge/issues/178)) ([2941fcb](https://github.com/TheQueenIsDead/budge/commit/2941fcb90fbae66109bc29775559362181b2d379))
+* **deps:** update opentelemetry-go-contrib monorepo ([#181](https://github.com/TheQueenIsDead/budge/issues/181)) ([18cfb8f](https://github.com/TheQueenIsDead/budge/commit/18cfb8fd3673438e133bd8d9786ff4fd713fb76e))
+
 ## [1.24.0](https://github.com/TheQueenIsDead/budge/compare/v1.23.2...v1.24.0) (2026-12-01)
 
 
