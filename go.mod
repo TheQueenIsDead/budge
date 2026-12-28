@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/chromedp/cdproto v0.162.7
-	github.com/chromedp/chromedp v0.24.8
+	github.com/chromedp/chromedp v0.24.9
 	github.com/dustin/go-humanize v1.1.0
 	github.com/labstack/echo-otel/v5 v5.0.0
 	github.com/labstack/echo/v5 v5.5.0
