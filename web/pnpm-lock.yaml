@@ -201,8 +201,8 @@ importers:
         specifier: 1.13.2
         version: 1.13.2
       chart.js:
-        specifier: 4.6.3
-        version: 4.6.3
+        specifier: 4.6.4
+        version: 4.6.4
       htmx.org:
         specifier: 2.0.11
         version: 2.0.11
@@ -238,8 +238,8 @@ packages:
     peerDependencies:
       '@popperjs/core': ^2.11.8
 
-  chart.js@4.6.3:
-    resolution: {integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==}
+  chart.js@4.6.4:
+    resolution: {integrity: sha512-gY/VvLgTTN1lLn3CPDjkaNp3SGj8rYbE0mQy3DAGJO4Gi8wyRz3045j8srUntjZpJCwErHBJ/bww1X9OGnZdAQ==}
     engines: {pnpm: '>=12'}
 
   htmx.org@2.0.11:
@@ -271,7 +271,7 @@ snapshots:
     dependencies:
       '@popperjs/core': 2.11.8
 
-  chart.js@4.6.3:
+  chart.js@4.6.4:
     dependencies:
       '@kurkle/color': 0.6.6
 
